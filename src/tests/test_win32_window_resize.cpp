@@ -2,8 +2,8 @@
  *
  * This code is licensed under MIT license (see LICENSE.txt for details)
  *
- * Tests for the windows that the replay resizes as the program did (SetWindowPos and MoveWindow): the dump says the area for drawing the window had after the
- * call, and the replay's window gets that area, whatever frame it has.
+ * Tests for the windows of the replay. The windows that it resizes as the program did (SetWindowPos and MoveWindow): the dump says the area for drawing the window
+ * had after the call, and the replay's window gets that area, whatever frame it has. And the windows of a replay that hides them, which stay hidden.
  */
 #include <gtest/gtest.h>
 #include "map_chunk_source.h"
@@ -299,6 +299,35 @@ TEST(Win32WindowResize, ACallOfADumpThatHasNoAreaForDrawingLeavesTheWindowAlone)
               64);
     EXPECT_EQ(client.cy,
               64);
+
+    executor.shutdown();
+}
+
+TEST(Win32WindowResize, AWindowMadeWithTheVisibleStyleStaysHiddenWhenTheReplayHidesItsWindows)
+{
+    Replay::ReplayEngineDLL::ObjectRemapper    remapper;
+    Replay::ReplayEngineDLL::Win32CallExecutor executor(&remapper,
+                                                        []() {},
+                                                        [](const Replay::ReplayEngineDLL::WindowPlacement&) {});
+    Tests::MapChunkSource                      source;
+    std::string                                error;
+    uint64_t                                   live_hwnd = 0;
+
+    executor.set_windows_visible(false);
+
+    source.chunk_map[1] = Capture::APIDumpLoader::DataChunk();
+
+    ASSERT_TRUE(executor.execute(make_create_call(WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                                                  380,
+                                                  400),
+                                 source,
+                                &error) ) << error;
+    ASSERT_TRUE(remapper.get(Replay::ReplayEngineDLL::ObjectKind::HWND,
+                             DUMPED_HWND,
+                            &live_hwnd) );
+
+    EXPECT_EQ(::IsWindowVisible(reinterpret_cast<HWND>(live_hwnd) ),
+              FALSE);
 
     executor.shutdown();
 }

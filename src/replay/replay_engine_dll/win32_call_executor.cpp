@@ -176,6 +176,12 @@ bool Replay::ReplayEngineDLL::Win32CallExecutor::create_window_ex(const Capture:
                          &creation_width,
                          &creation_height);
 
+        /* A window with WS_VISIBLE is shown as it is made, which a replay with hidden windows must not let happen. */
+        if (m_are_windows_visible == false)
+        {
+            creation_style &= ~static_cast<DWORD>(WS_VISIBLE);
+        }
+
         live_window = ::CreateWindowExW(signature.ex_style,
                                         class_name.c_str(),
                                         window_name.c_str(),
