@@ -11,14 +11,20 @@ APIInterceptor::DataChunkStore::ChunkUniquePtr* APIInterceptor::DataChunkStore::
 {
     ChunkUniquePtr* result_ptr = nullptr;
 
-    if (in_data_chunk_id >= m_chunks.first_id)
+    if (in_data_chunk_id >= m_chunks.first_page_id)
     {
-        const size_t index = in_data_chunk_id - m_chunks.first_id;
+        const size_t offset = in_data_chunk_id - m_chunks.first_page_id;
+        const size_t n_page = offset / N_PLACES_PER_PAGE;
 
-        if (index                          <  m_chunks.chunk_deque.size() &&
-            m_chunks.chunk_deque.at(index) != nullptr)
+        if (n_page                                  <  m_chunks.page_ptr_deque.size() &&
+            m_chunks.page_ptr_deque.at(n_page)      != nullptr)
         {
-            result_ptr = &m_chunks.chunk_deque.at(index);
+            ChunkUniquePtr& chunk_ptr = m_chunks.page_ptr_deque.at(n_page)->chunk_ptr_array.at(offset % N_PLACES_PER_PAGE);
+
+            if (chunk_ptr != nullptr)
+            {
+                result_ptr = &chunk_ptr;
+            }
         }
     }
 
@@ -52,12 +58,12 @@ uint32_t APIInterceptor::DataChunkStore::get_n_chunks()
 {
     std::lock_guard<std::mutex> lock(m_chunks.mutex);
 
-    return m_chunks.first_id + static_cast<uint32_t>(m_chunks.chunk_deque.size() );
+    return m_chunks.next_id;
 }
 
 uint64_t APIInterceptor::DataChunkStore::get_chunk_overhead_n_bytes()
 {
-    /* A vector (3 pointers) and the pointer to it, the heap's header for each of the two blocks, and the slot of the deque. */
+    /* A vector (3 pointers) and the pointer to it, the heap's header for each of the two blocks, and the place in a page. */
     constexpr uint64_t CHUNK_OVERHEAD_N_BYTES = 96;
 
     return CHUNK_OVERHEAD_N_BYTES;
@@ -75,16 +81,40 @@ uint32_t APIInterceptor::DataChunkStore::get_n_held_chunks()
     {
         std::lock_guard<std::mutex> lock(m_chunks.mutex);
 
-        for (const auto& chunk_ptr : m_chunks.chunk_deque)
+        for (const auto& page_ptr : m_chunks.page_ptr_deque)
         {
-            if (chunk_ptr != nullptr)
+            if (page_ptr != nullptr)
             {
-                result++;
+                result += page_ptr->n_held;
             }
         }
     }
 
     return result;
+}
+
+uint64_t APIInterceptor::DataChunkStore::get_n_places()
+{
+    uint64_t result = 0;
+
+    {
+        std::lock_guard<std::mutex> lock(m_chunks.mutex);
+
+        for (const auto& page_ptr : m_chunks.page_ptr_deque)
+        {
+            if (page_ptr != nullptr)
+            {
+                result += N_PLACES_PER_PAGE;
+            }
+        }
+    }
+
+    return result;
+}
+
+uint32_t APIInterceptor::DataChunkStore::get_n_places_per_page()
+{
+    return N_PLACES_PER_PAGE;
 }
 
 APIInterceptor::DataChunkStore* APIInterceptor::DataChunkStore::get_ptr()
@@ -127,6 +157,29 @@ end:
     return;
 }
 
+void APIInterceptor::DataChunkStore::on_chunk_gone(const DataChunkID& in_data_chunk_id)
+{
+    const size_t   n_page       = (in_data_chunk_id - m_chunks.first_page_id) / N_PLACES_PER_PAGE;
+    PageUniquePtr& page_ptr     = m_chunks.page_ptr_deque.at(n_page);
+    const uint32_t page_end_id  = m_chunks.first_page_id + static_cast<uint32_t>(n_page + 1) * N_PLACES_PER_PAGE;
+
+    page_ptr->n_held--;
+
+    if (page_ptr->n_held == 0                &&
+        page_end_id      <= m_chunks.next_id)
+    {
+        page_ptr.reset();
+    }
+
+    while (m_chunks.page_ptr_deque.empty() == false   &&
+           m_chunks.page_ptr_deque.front() == nullptr)
+    {
+        m_chunks.page_ptr_deque.pop_front();
+
+        m_chunks.first_page_id += N_PLACES_PER_PAGE;
+    }
+}
+
 APIInterceptor::DataChunkID APIInterceptor::DataChunkStore::register_chunk(const void*     in_data_ptr,
                                                                            const uint32_t& in_n_bytes)
 {
@@ -161,9 +214,22 @@ APIInterceptor::DataChunkID APIInterceptor::DataChunkStore::register_chunk(const
             }
         }
 
-        result = m_chunks.first_id + static_cast<uint32_t>(m_chunks.chunk_deque.size() );
+        result = m_chunks.next_id;
 
-        m_chunks.chunk_deque.emplace_back(std::move(new_chunk_ptr) );
+        const uint32_t offset = result - m_chunks.first_page_id;
+        const size_t   n_page = offset / N_PLACES_PER_PAGE;
+
+        if (n_page == m_chunks.page_ptr_deque.size() )
+        {
+            m_chunks.page_ptr_deque.emplace_back(new Page() );
+        }
+
+        Page& page = *m_chunks.page_ptr_deque.at(n_page);
+
+        page.chunk_ptr_array.at(offset % N_PLACES_PER_PAGE) = std::move(new_chunk_ptr);
+
+        page.n_held++;
+        m_chunks.next_id++;
 
         m_n_held_bytes += static_cast<uint64_t>(in_n_bytes) + get_chunk_overhead_n_bytes();
     }
@@ -183,7 +249,7 @@ void APIInterceptor::DataChunkStore::release(const DataChunkID& in_data_chunk_id
 
         m_chunks.pool.recycle(slot_ptr);
 
-        trim();
+        on_chunk_gone(in_data_chunk_id);
     }
 }
 
@@ -191,17 +257,22 @@ void APIInterceptor::DataChunkStore::release_all()
 {
     std::lock_guard<std::mutex> lock(m_chunks.mutex);
 
-    for (auto& chunk_ptr : m_chunks.chunk_deque)
+    /* From the last number to the first, so that a page which goes does not move the ones that are still to be looked at. */
+    for (uint32_t n_id = m_chunks.next_id;
+                  n_id > m_chunks.first_page_id;
+                --n_id)
     {
-        if (chunk_ptr != nullptr)
-        {
-            m_n_held_bytes -= chunk_ptr->size() + get_chunk_overhead_n_bytes();
+        const auto slot_ptr = find_chunk_ptr(n_id - 1);
 
-            m_chunks.pool.recycle(&chunk_ptr);
+        if (slot_ptr != nullptr)
+        {
+            m_n_held_bytes -= (*slot_ptr)->size() + get_chunk_overhead_n_bytes();
+
+            m_chunks.pool.recycle(slot_ptr);
+
+            on_chunk_gone(n_id - 1);
         }
     }
-
-    trim();
 }
 
 void APIInterceptor::DataChunkStore::set_drain(const uint64_t&  in_capacity_n_bytes,
@@ -233,7 +304,7 @@ bool APIInterceptor::DataChunkStore::take(const DataChunkID&    in_data_chunk_id
 
             m_chunks.pool.recycle(slot_ptr);
 
-            trim();
+            on_chunk_gone(in_data_chunk_id);
 
             result = true;
         }
@@ -271,13 +342,13 @@ uint32_t APIInterceptor::DataChunkStore::take_chunks(const std::vector<DataChunk
 
                 m_chunks.pool.recycle(slot_ptr);
 
+                on_chunk_gone(in_data_chunk_id_vec.at(n_data_chunk) );
+
                 out_is_taken_u8_vec_ptr->at(n_data_chunk) = 1;
 
                 result++;
             }
         }
-
-        trim();
     }
 
     return result;
@@ -306,20 +377,9 @@ void APIInterceptor::DataChunkStore::take_range(const DataChunkID&              
                 out_data_chunk_vec_ptr->at(n_data_chunk) = std::move(**slot_ptr);
 
                 m_chunks.pool.recycle(slot_ptr);
+
+                on_chunk_gone(in_first_data_chunk_id + n_data_chunk);
             }
         }
-
-        trim();
-    }
-}
-
-void APIInterceptor::DataChunkStore::trim()
-{
-    while (m_chunks.chunk_deque.empty() == false   &&
-           m_chunks.chunk_deque.front() == nullptr)
-    {
-        m_chunks.chunk_deque.pop_front();
-
-        m_chunks.first_id++;
     }
 }

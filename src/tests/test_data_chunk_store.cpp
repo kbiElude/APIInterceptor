@@ -543,3 +543,95 @@ TEST(DataChunkStore, ThreadsThatRegisterChunksTogetherNeverTakeTheStoreOverItsCa
     EXPECT_LE(peak_n_bytes.load(),
               CAPACITY_N_BYTES + static_cast<uint64_t>(N_THREADS) * (CHUNK_N_BYTES + APIInterceptor::DataChunkStore::get_chunk_overhead_n_bytes() ) );
 }
+
+TEST(DataChunkStore, AChunkThatIsNeverTakenDoesNotMakeTheStoreKeepPlacesForTheChunksThatFollowIt)
+{
+    APIInterceptor::DataChunkStore store;
+    const uint32_t                 n_places_per_page = APIInterceptor::DataChunkStore::get_n_places_per_page();
+    const auto                     forgotten_bytes   = make_bytes(7,
+                                                                  16);
+    const auto                     forgotten_id      = store.register_chunk(forgotten_bytes.data(),
+                                                                            static_cast<uint32_t>(forgotten_bytes.size() ) );
+    bool                           is_there          = false;
+
+    for (uint32_t n_turn = 0;
+                  n_turn < 20 * n_places_per_page;
+                ++n_turn)
+    {
+        const auto id = store.register_chunk(forgotten_bytes.data(),
+                                             static_cast<uint32_t>(forgotten_bytes.size() ) );
+
+        store.release(id);
+    }
+
+    /* The page of the forgotten chunk, and the one that the next number goes to. */
+    EXPECT_LE(store.get_n_places(),
+              2u * n_places_per_page);
+    EXPECT_EQ(store.get_n_held_chunks(),
+              1u);
+    EXPECT_EQ(read_chunk(&store,
+                         forgotten_id,
+                        &is_there),
+              forgotten_bytes);
+
+    store.release(forgotten_id);
+
+    EXPECT_LE(store.get_n_places(),
+              static_cast<uint64_t>(n_places_per_page) );
+    EXPECT_EQ(store.get_n_held_chunks(),
+              0u);
+}
+
+TEST(DataChunkStore, ChunksOnBothSidesOfADroppedPageAreStillFound)
+{
+    APIInterceptor::DataChunkStore store;
+    const uint32_t                 n_places_per_page = APIInterceptor::DataChunkStore::get_n_places_per_page();
+    std::vector<uint32_t>          id_vec;
+    bool                           is_there          = false;
+
+    for (uint32_t n_chunk = 0;
+                  n_chunk < 3 * n_places_per_page;
+                ++n_chunk)
+    {
+        const auto bytes = make_bytes(static_cast<uint8_t>(n_chunk),
+                                      4);
+
+        id_vec.push_back(store.register_chunk(bytes.data(),
+                                              4) );
+    }
+
+    for (uint32_t n_chunk = n_places_per_page;
+                  n_chunk < 2 * n_places_per_page;
+                ++n_chunk)
+    {
+        store.release(id_vec.at(n_chunk) );
+    }
+
+    EXPECT_EQ(store.get_n_places(),
+              2u * n_places_per_page);
+    EXPECT_EQ(read_chunk(&store,
+                         id_vec.front(),
+                        &is_there),
+              make_bytes(0,
+                         4) );
+    EXPECT_EQ(read_chunk(&store,
+                         id_vec.back(),
+                        &is_there),
+              make_bytes(static_cast<uint8_t>(3 * n_places_per_page - 1),
+                         4) );
+
+    read_chunk(&store,
+               id_vec.at(n_places_per_page),
+              &is_there);
+
+    EXPECT_FALSE(is_there);
+
+    store.release_all();
+
+    EXPECT_EQ(store.get_n_places(),
+              0u);
+    EXPECT_EQ(store.get_n_held_chunks(),
+              0u);
+    EXPECT_EQ(store.get_n_chunks(),
+              3u * n_places_per_page);
+}

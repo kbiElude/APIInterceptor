@@ -7,6 +7,7 @@
 
 #include "common/chunk_pool.h"
 #include "common/types.h"
+#include <array>
 #include <atomic>
 #include <deque>
 #include <functional>
@@ -18,9 +19,9 @@ namespace APIInterceptor
 {
     /* The data of the structures that the arguments of intercepted calls point to, kept until the consumer of the call takes them.
      *
-     * The chunks are numbered as they come, and a number is never used again, but the store holds only those from the oldest one
-     * which was not taken or released: the ones before it are gone, and are dropped from the front as soon as they are, or the store
-     * would grow for as long as the process runs. The vectors that held small chunks are kept when the chunks go, to hold the next ones (see ChunkPool), so
+     * The chunks are numbered as they come, and a number is never used again. The store keeps a place for each number, in pages of
+     * get_n_places_per_page() numbers. A page of which every chunk was given out and is gone is dropped, wherever it is, or the store would grow for as
+     * long as the process runs: a chunk that is never taken or released keeps its own page, and costs nothing for the numbers that follow it. The vectors that held small chunks are kept when the chunks go, to hold the next ones (see ChunkPool), so
      * that a call that makes a chunk does not allocate. Any thread.
      *
      * A consumer that stops taking chunks would leave the store growing for as long as the program makes calls, and a 32-bit program runs out of address
@@ -32,6 +33,9 @@ namespace APIInterceptor
     public:
         /* Frees chunks (take or release them) when the store is full. It runs on the thread that registers a chunk, one at a time. */
         typedef std::function<void()> DrainFunc;
+
+        /* How many numbers share a page. */
+        static uint32_t get_n_places_per_page();
 
         static DataChunkStore* get_ptr();
 
@@ -45,7 +49,7 @@ namespace APIInterceptor
         /* The numbers which were given out so far: the ones which are gone count. */
         uint32_t get_n_chunks();
 
-        /* What a chunk costs besides its data: the vector, the pointer to it, the two blocks of the heap and the place in the deque. A program that makes
+        /* What a chunk costs besides its data: the vector, the pointer to it, the two blocks of the heap and the place in a page. A program that makes
          * millions of chunks of a few bytes (one for each vertex of a draw) would otherwise hold several times what the bytes say.
          */
         static uint64_t get_chunk_overhead_n_bytes();
@@ -55,6 +59,9 @@ namespace APIInterceptor
 
         /* How many chunks the store holds: the ones which were not taken or released. */
         uint32_t get_n_held_chunks();
+
+        /* How many places the store keeps for numbers: those of the pages that were not dropped. */
+        uint64_t get_n_places();
 
         DataChunkID register_chunk(const void*        in_data_ptr,
                                    const uint32_t&    in_n_bytes);
@@ -93,23 +100,37 @@ namespace APIInterceptor
     private:
         typedef ChunkPool::ChunkUniquePtr ChunkUniquePtr;
 
+        static const uint32_t N_PLACES_PER_PAGE = 1024;
+
+        /* The places of N_PLACES_PER_PAGE numbers that follow each other. */
+        struct Page
+        {
+            std::array<ChunkUniquePtr, N_PLACES_PER_PAGE> chunk_ptr_array;
+            uint32_t                                      n_held = 0; /* the places that hold a chunk */
+        };
+
+        typedef std::unique_ptr<Page> PageUniquePtr;
+
         /* The chunks, and the mutex that guards them: all accesses to the members must be done with it held. */
         struct Chunks
         {
-            std::deque<ChunkUniquePtr> chunk_deque; /* chunk_deque.front() is the chunk numbered first_id */
-            uint32_t                   first_id = 0;
-            std::mutex                 mutex;
-            ChunkPool                  pool;        /* the vectors of the small chunks that are gone     */
+            uint32_t                  first_page_id = 0; /* the number of the first place of page_ptr_deque.front() */
+            std::mutex                mutex;
+            uint32_t                  next_id       = 0; /* the number of the next chunk                             */
+            std::deque<PageUniquePtr> page_ptr_deque;    /* nullptr: the page was dropped                            */
+            ChunkPool                 pool;              /* the vectors of the small chunks that are gone            */
         };
 
-        /* The chunk of the number, or nullptr if there is none. */
+        /* The place of the chunk of the number, or nullptr if there is no such chunk. */
         ChunkUniquePtr* find_chunk_ptr(const DataChunkID& in_data_chunk_id);
 
         /* Runs the drain if a chunk of in_n_data_bytes of data would take the store over its capacity. Called without the lock of the chunks. */
         void make_room(const uint64_t& in_n_data_bytes);
 
-        /* Drops the chunks which are gone from the front. */
-        void trim();
+        /* To be called when the chunk of the number has left its place: drops the page of the number if all of its chunks were given out
+         * and are gone, and then the dropped pages at the front.
+         */
+        void on_chunk_gone(const DataChunkID& in_data_chunk_id);
 
         std::atomic<uint64_t> m_capacity_n_bytes = {0};
         Chunks                m_chunks;
