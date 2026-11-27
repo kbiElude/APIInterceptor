@@ -24,7 +24,7 @@ HDC WINAPI Interception::Hooks::User32::get_dc(HWND in_hwnd)
     *        from driver-managed threads, and being able to track these DC allocations is important.
      *       A GateScope is used: it only keeps the dumper from cutting a segment in the middle of the call.
      **/
-    AI_TRACE("GetDC(in_hwnd=[%p])\n"
+    AI_TRACE("GetDC(in_hwnd=[%p])\n",
              in_hwnd);
 
     if (APIInterceptor::get_pre_callback_for_function(APIInterceptor::APIFUNCTION_USER32_GETDC,
