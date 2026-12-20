@@ -183,6 +183,7 @@ namespace Replay
             std::set<HGLRC>                                       m_context_set;
             HDC                                                   m_current_hdc;      /* what the driver has current, as far as the executor made it so */
             HGLRC                                                 m_current_rc;
+            std::set<uint64_t>                                    m_deleted_dumped_context_set; /* the contexts (as the dump has them) that the replay has deleted */
             std::map<APIInterceptor::APIFunction, HandlerFuncPtr> m_handler_func_ptr_map;
             bool                                                  m_has_last_placement;
             bool                                                  m_is_release_pending; /* wglMakeCurrent(0, 0) is not made until another call needs it; a context that is made current again at once is never released */

@@ -700,10 +700,28 @@ bool Replay::ReplayEngineDLL::Win32CallExecutor::on_delete_context(const Capture
                                                                    const IChunkSource&                          in_chunk_source,
                                                                    std::string*                                 out_error_ptr)
 {
-    HGLRC live_rc = nullptr;
-    bool  result  = false;
+    const uint64_t dumped_context = in_call.arg_in_vec.at(0).get_ptr_as_u64();
+    HGLRC          live_rc        = nullptr;
+    uint64_t       live_value     = 0;
+    bool           result         = false;
 
     (void) in_chunk_source;
+
+    const bool is_deleted_before = (m_deleted_dumped_context_set.find(dumped_context) != m_deleted_dumped_context_set.end() );
+    const bool is_known          = m_remapper_ptr->get(ObjectKind::HGLRC,
+                                                       dumped_context,
+                                                      &live_value);
+
+    /* A program that deletes a context a second time (one that cleans up twice at its end) gets a failure from the driver and goes on. So does the
+     * replay: the context is gone, and a context that was never there is still an error.
+     */
+    if (is_known == false &&
+        is_deleted_before)
+    {
+        result = true;
+
+        goto end;
+    }
 
     if (get_live_handle(ObjectKind::HGLRC,
                         in_call.arg_in_vec.at   (0),
@@ -721,7 +739,9 @@ bool Replay::ReplayEngineDLL::Win32CallExecutor::on_delete_context(const Capture
     }
 
     m_remapper_ptr->remove(ObjectKind::HGLRC,
-                           in_call.arg_in_vec.at(0).get_ptr_as_u64() );
+                           dumped_context);
+
+    m_deleted_dumped_context_set.insert(dumped_context);
 
     result = true;
 
@@ -1394,8 +1414,9 @@ void Replay::ReplayEngineDLL::Win32CallExecutor::reset()
         }
     }
 
-    m_context_set.clear         ();
-    m_window_signature_map.clear();
+    m_context_set.clear               ();
+    m_deleted_dumped_context_set.clear();
+    m_window_signature_map.clear      ();
 }
 
 void Replay::ReplayEngineDLL::Win32CallExecutor::resize_window(const HWND& in_live_window,
