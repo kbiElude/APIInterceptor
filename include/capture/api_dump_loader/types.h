@@ -30,6 +30,14 @@ namespace Capture
             DAMAGED_END, /* a frame which cannot be told to be one: nothing more can be read */
             SEGMENT
         };
+
+        /* What the calls before a segment left open at its first call. A function that follows the calls of a segment from one to the next starts from it,
+         * because a segment need not start at the beginning of a frame, nor outside a display list.
+         */
+        struct SegmentStartState
+        {
+            bool is_display_list_open = false; /* between glNewList and glEndList */
+        };
     }
 }
 

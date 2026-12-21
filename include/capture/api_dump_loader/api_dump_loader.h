@@ -5,6 +5,7 @@
 #if !defined(APIDUMPLOADER_H)
 #define APIDUMPLOADER_H
 
+#include "capture/api_dump_loader/types.h"
 #include "common/api_function_argument.h"
 #include "common/types.h"
 #include <array>
@@ -43,10 +44,10 @@ namespace Capture
         typedef std::function<bool(const DumpedAPICall& in_call,
                                    const uint64_t&      in_frame_index)> CallKeptFunc;
 
-        /* Makes the function of one segment. The threads which read segments at the same time each ask it for one, so a function may keep what it follows from
-         * call to call (it sees one segment, from its first call).
+        /* Makes the function of one segment, given what the calls before the segment left open. The threads which read segments at the same time each ask it for
+         * one, so a function may keep what it follows from call to call (it sees one segment, from its first call).
          */
-        typedef std::function<CallKeptFunc()> CallKeptFuncFactory;
+        typedef std::function<CallKeptFunc(const SegmentStartState& in_start_state)> CallKeptFuncFactory;
 
         /* Whether only the state calls of the frames first..last are wanted (the host that keeps an index of the file knows). */
         typedef std::function<bool(const uint64_t& in_first_frame_index,

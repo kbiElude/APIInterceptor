@@ -28,6 +28,11 @@ static constexpr uint64_t DEFAULT_N_BYTES_BEFORE_SPILL = 128ull * 1024 * 1024;
  */
 static constexpr uint64_t CHUNK_STORE_N_SPILL_THRESHOLDS = 4;
 
+/* After a cut in the middle of a frame that could not be made, this many calls are recorded before the next try: each try can hold the thread up while other
+ * threads leave their calls.
+ */
+static constexpr uint64_t MID_FRAME_CUT_N_CALLS_TO_WAIT_AFTER_FAILURE = 8192;
+
 /* Once the dump is complete nothing reads the chunks, and the program has its address space to itself: the store may hold this much. */
 static constexpr uint64_t CHUNK_STORE_N_BYTES_AFTER_DUMP = 16ull * 1024 * 1024;
 
@@ -51,6 +56,20 @@ APIDumper::~APIDumper()
     }
 }
 
+bool APIDumper::are_all_calls_completed()
+{
+    const auto is_pending_func = [](const DumpedAPICall& in_api_call)
+    {
+        return (in_api_call.is_completed == false);
+    };
+
+    const auto iterator = std::find_if(m_recorded.api_call_deque.begin(),
+                                       m_recorded.api_call_deque.end  (),
+                                       is_pending_func);
+
+    return (iterator == m_recorded.api_call_deque.end() );
+}
+
 APIDumperUniquePtr APIDumper::create()
 {
     APIDumperUniquePtr result_ptr(new APIDumper() );
@@ -66,14 +85,18 @@ APIDumperUniquePtr APIDumper::create()
     return result_ptr;
 }
 
-void APIDumper::cut_segment(const bool& in_is_last)
+bool APIDumper::cut_segment(const bool& in_is_last,
+                            const bool& in_is_mid_frame)
 {
-    /* Another thread presenting at the same time need not cut as well. The last segment is not optional, though. */
+    bool result = false;
+
+    /* Another thread cutting at the same time need not cut as well. The last segment is not optional, though. */
     if (in_is_last)
     {
         std::lock_guard<std::mutex> cut_guard(m_cut.mutex);
 
-        perform_cut(true); /* in_is_last */
+        result = perform_cut(true,             /* in_is_last      */
+                             in_is_mid_frame);
     }
     else
     {
@@ -82,9 +105,12 @@ void APIDumper::cut_segment(const bool& in_is_last)
 
         if (cut_lock.owns_lock() )
         {
-            perform_cut(false); /* in_is_last */
+            result = perform_cut(false,            /* in_is_last      */
+                                 in_is_mid_frame);
         }
     }
+
+    return result;
 }
 
 void APIDumper::drain_data_chunks()
@@ -196,6 +222,17 @@ bool APIDumper::init()
                                                                                     sleep_func) );
     }
 
+    /* A frame can hold millions of calls (a display list that is made before the first frame is shown), so what is recorded is handed over after a call, too.
+     * The calls are limited by the memory they take, the chunks by their bytes.
+     */
+    {
+        const uint64_t max_n_calls = m_settings.n_bytes_before_spill / sizeof(DumpedAPICall);
+
+        m_mid_frame_cut_policy_ptr.reset(new Capture::APIDumperDLL::MidFrameCutPolicy(max_n_calls,
+                                                                                       m_settings.n_bytes_before_spill,
+                                                                                       MID_FRAME_CUT_N_CALLS_TO_WAIT_AFTER_FAILURE) );
+    }
+
     /* The hooks make data chunks whether or not a callback takes them, so the store has to be kept from filling the address space of the program. */
     {
         const auto drain_func = [this]()
@@ -266,6 +303,23 @@ end:
     return result;
 }
 
+bool APIDumper::is_mid_frame_cut_due(const uint64_t& in_n_calls_held)
+{
+    const bool     is_dump_complete  = m_is_dump_complete.load();
+    const uint32_t n_frames_dumped   = m_recorded.n_frames_dumped.load();
+    const uint64_t n_chunk_bytes_held = APIInterceptor::DataChunkStore::get_ptr()->get_n_held_bytes();
+    bool           result            = false;
+
+    if (is_dump_complete == false                         &&
+        n_frames_dumped  <  m_settings.n_frames_to_dump)
+    {
+        result = m_mid_frame_cut_policy_ptr->is_cut_due(in_n_calls_held,
+                                                        n_chunk_bytes_held);
+    }
+
+    return result;
+}
+
 void APIDumper::on_frame_presented()
 {
     bool is_dump_complete = false;
@@ -283,12 +337,14 @@ void APIDumper::on_frame_presented()
      */
     if (is_dump_complete)
     {
-        cut_segment(true); /* in_is_last */
+        cut_segment(true,   /* in_is_last      */
+                    false); /* in_is_mid_frame */
     }
     else
     if (should_spill)
     {
-        cut_segment(false); /* in_is_last */
+        cut_segment(false,  /* in_is_last      */
+                    false); /* in_is_mid_frame */
     }
 }
 
@@ -299,6 +355,7 @@ void APIDumper::on_post_callback(APIInterceptor::APIFunction                in_a
                                  const APIInterceptor::APIFunctionArgument* in_returned_value_ptr)
 {
     bool       is_frame_presented = false;
+    uint64_t   n_calls_held       = 0;
     APIDumper* this_ptr           = reinterpret_cast<APIDumper*>(in_user_arg_ptr);
 
     {
@@ -352,6 +409,8 @@ void APIDumper::on_post_callback(APIInterceptor::APIFunction                in_a
 
             is_frame_presented = true;
         }
+
+        n_calls_held = this_ptr->m_recorded.api_call_deque.size();
     }
 
     if (is_frame_presented)
@@ -363,6 +422,15 @@ void APIDumper::on_post_callback(APIInterceptor::APIFunction                in_a
         {
             this_ptr->m_frame_rate_limiter_ptr->hold();
         }
+    }
+    else
+    if (this_ptr->is_mid_frame_cut_due(n_calls_held) )
+    {
+        /* This call has its results, and the lock is not held: what is recorded can be handed over, as at a frame boundary. */
+        const bool was_segment_cut = this_ptr->cut_segment(false,  /* in_is_last      */
+                                                           true);  /* in_is_mid_frame */
+
+        this_ptr->m_mid_frame_cut_policy_ptr->on_cut_attempted(was_segment_cut);
     }
 }
 
@@ -448,18 +516,20 @@ void APIDumper::on_process_exiting(void* in_user_arg_ptr)
     this_ptr->wait_for_writer();
 }
 
-void APIDumper::perform_cut(const bool& in_is_last)
+bool APIDumper::perform_cut(const bool& in_is_last,
+                            const bool& in_is_mid_frame)
 {
     /* How long to wait for other threads to leave their API calls, before giving up on this cut. */
     constexpr uint32_t QUIESCE_TIMEOUT_MS = 100;
     bool               is_quiescent       = false;
+    bool               result             = false;
 
     /* Waiting for the previous segment to be written must not hold back the other threads. */
     wait_for_writer();
 
     is_quiescent = APIInterceptor::try_quiesce_api_calls(QUIESCE_TIMEOUT_MS);
 
-    /* Some thread is stuck in a call. A spill can wait for the next frame, but the last segment cannot. */
+    /* Some thread is stuck in a call. A spill can wait for the next frame, or for the next call, but the last segment cannot. */
     if (is_quiescent == false &&
         in_is_last    == false)
     {
@@ -472,10 +542,25 @@ void APIDumper::perform_cut(const bool& in_is_last)
         if (in_is_last)
         {
             write_workload();
+
+            result = true;
         }
         else
         {
-            submit_segment(false); /* in_is_last */
+            /* A call that is waiting for its results (it made calls itself, and one of those ended the cut's wait) would be written without them. */
+            bool is_cut_allowed = true;
+
+            if (in_is_mid_frame)
+            {
+                is_cut_allowed = are_all_calls_completed();
+            }
+
+            if (is_cut_allowed)
+            {
+                submit_segment(false); /* in_is_last */
+
+                result = true;
+            }
         }
     }
 
@@ -485,7 +570,7 @@ void APIDumper::perform_cut(const bool& in_is_last)
     }
 
 end:
-    ;
+    return result;
 }
 
 bool APIDumper::read_frame_surface(const APIInterceptor::APIFunction&         in_api_func,

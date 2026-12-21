@@ -38,8 +38,20 @@ void Tests::WorkloadFileBuilder::append_call_with_argument(std::vector<uint8_t>*
                                                            const APIInterceptor::APIFunctionArgument& in_argument,
                                                            const uint32_t&                            in_timestamp_offset)
 {
-    constexpr uint32_t N_IN_ARGUMENTS    = 1;
+    append_call_with_arguments(inout_u8_vec_ptr,
+                               in_function,
+                               std::vector<APIInterceptor::APIFunctionArgument>(1,
+                                                                                in_argument),
+                               in_timestamp_offset);
+}
+
+void Tests::WorkloadFileBuilder::append_call_with_arguments(std::vector<uint8_t>*                                   inout_u8_vec_ptr,
+                                                            const APIInterceptor::APIFunction&                      in_function,
+                                                            const std::vector<APIInterceptor::APIFunctionArgument>& in_argument_vec,
+                                                            const uint32_t&                                         in_timestamp_offset)
+{
     constexpr uint32_t N_OUT_ARGUMENTS   = 0;
+    const uint32_t     n_in_arguments    = static_cast<uint32_t>(in_argument_vec.size() );
     const auto         no_value_argument = APIInterceptor::APIFunctionArgument();
 
     /* Copies: the class constants have no out-of-class definition (pre-C++17), so they must not be bound to a reference. */
@@ -50,8 +62,8 @@ void Tests::WorkloadFileBuilder::append_call_with_argument(std::vector<uint8_t>*
                 &in_function,
                  sizeof(in_function) );
     append_bytes(inout_u8_vec_ptr,
-                &N_IN_ARGUMENTS,
-                 sizeof(N_IN_ARGUMENTS) );
+                &n_in_arguments,
+                 sizeof(n_in_arguments) );
     append_bytes(inout_u8_vec_ptr,
                 &N_OUT_ARGUMENTS,
                  sizeof(N_OUT_ARGUMENTS) );
@@ -62,7 +74,11 @@ void Tests::WorkloadFileBuilder::append_call_with_argument(std::vector<uint8_t>*
                 &timestamp,
                  sizeof(timestamp) );
 
-    in_argument.serialize_to_u8_vec      (inout_u8_vec_ptr);
+    for (const auto& argument : in_argument_vec)
+    {
+        argument.serialize_to_u8_vec(inout_u8_vec_ptr);
+    }
+
     no_value_argument.serialize_to_u8_vec(inout_u8_vec_ptr);
 }
 
@@ -237,6 +253,69 @@ void Tests::WorkloadFileBuilder::build_chunk_references(std::vector<uint8_t>* ou
 
     append_compressed_segment(out_u8_vec_ptr,
                               segment_u8_vec);
+}
+
+void Tests::WorkloadFileBuilder::build_display_list_segments(std::vector<uint8_t>* out_u8_vec_ptr)
+{
+    typedef std::vector<APIInterceptor::APIFunction> FunctionVec;
+
+    constexpr uint32_t GL_COMPILE_MODE = 0x1300;
+    constexpr uint32_t LIST_NUMBER     = 1;
+
+    const std::vector<FunctionVec> segment_function_vec_vec =
+    {
+        {APIInterceptor::APIFUNCTION_GL_GLNEWLIST,
+         APIInterceptor::APIFUNCTION_GL_GLVERTEX3FV},
+        {APIInterceptor::APIFUNCTION_GL_GLVERTEX3FV,
+         APIInterceptor::APIFUNCTION_GL_GLVERTEX3FV},
+        {APIInterceptor::APIFUNCTION_GL_GLENDLIST,
+         APIInterceptor::APIFUNCTION_GL_GLCALLLIST,
+         APIInterceptor::APIFUNCTION_GDI32_SWAPBUFFERS}
+    };
+    uint32_t n_call_in_file = 0;
+
+    append_file_header(out_u8_vec_ptr);
+
+    for (uint32_t n_segment = 0;
+                  n_segment < segment_function_vec_vec.size();
+                ++n_segment)
+    {
+        const auto&          function_vec = segment_function_vec_vec.at(n_segment);
+        std::vector<uint8_t> segment_u8_vec;
+
+        append_header(&segment_u8_vec,
+                      static_cast<uint32_t>(function_vec.size() ),
+                      1,  /* in_n_data_chunks */
+                      0); /* in_n_surfaces    */
+
+        for (const auto& function : function_vec)
+        {
+            if (function == APIInterceptor::APIFUNCTION_GL_GLNEWLIST)
+            {
+                /* glNewList(list, GL_COMPILE) */
+                append_call_with_arguments(&segment_u8_vec,
+                                           function,
+                                           {APIInterceptor::APIFunctionArgument::create_u32(LIST_NUMBER),
+                                            APIInterceptor::APIFunctionArgument::create_u32(GL_COMPILE_MODE)},
+                                           n_call_in_file);
+            }
+            else
+            {
+                append_call(&segment_u8_vec,
+                            n_call_in_file,
+                            function);
+            }
+
+            n_call_in_file++;
+        }
+
+        append_chunk(&segment_u8_vec,
+                     std::vector<uint8_t>(4,
+                                          static_cast<uint8_t>(n_segment) ) );
+
+        append_compressed_segment(out_u8_vec_ptr,
+                                  segment_u8_vec);
+    }
 }
 
 void Tests::WorkloadFileBuilder::build_file_without_header(std::vector<uint8_t>* out_u8_vec_ptr)

@@ -43,6 +43,9 @@ namespace Capture
                 uint32_t first_data_chunk_id = 0;
                 uint64_t first_frame_index   = 0;
 
+                /* What the calls before the segment left open; given to call_kept_func_factory. */
+                SegmentStartState start_state;
+
                 /* A data chunk of more bytes than this is left out: it comes as an empty chunk (the chunks after it keep their numbers). For
                  * tools which look at the calls and not at the vertices and pixels. 0: none is left out.
                  */

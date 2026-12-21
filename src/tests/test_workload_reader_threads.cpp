@@ -480,7 +480,7 @@ TEST(WorkloadReaderThreads, CallsThatTheFunctionDoesNotKeepAreNotMadeIntoCallsAn
         }
 
         /* The calls of the frame 1 are not kept (the function is made for each segment, and is asked in the order of the calls). */
-        options.call_kept_func_factory = []()
+        options.call_kept_func_factory = [](const Capture::APIDumpLoader::SegmentStartState&)
                                          {
                                              return Capture::APIDumpLoader::CallKeptFunc([](const Capture::APIDumpLoader::DumpedAPICall&,
                                                                                             const uint64_t&                              in_frame_index)

@@ -31,6 +31,11 @@ namespace Tests
          */
         static void build_chunk_references(std::vector<uint8_t>* out_u8_vec_ptr);
 
+        /* Three segments of one data chunk each, with a display list made across them and a frame that ends in the last one: [glNewList, glVertex3fv],
+         * [glVertex3fv, glVertex3fv] and [glEndList, glCallList, SwapBuffers]. The argument of call N of the file is N.
+         */
+        static void build_display_list_segments(std::vector<uint8_t>* out_u8_vec_ptr);
+
         /* A file in the layout which preceded the file header: one segment, one call. */
         static void build_file_without_header(std::vector<uint8_t>* out_u8_vec_ptr);
 
@@ -78,32 +83,36 @@ namespace Tests
         static uint8_t     get_segment_chunk_byte(const uint32_t&             in_n_segment,
                                                   const uint32_t&             in_n_chunk,
                                                   const size_t&               in_n_byte);
-        static void        write_file          (const std::vector<uint8_t>& in_u8_vec);
+        static void        write_file            (const std::vector<uint8_t>& in_u8_vec);
 
     private:
-        static void append_bytes             (std::vector<uint8_t>*                      inout_u8_vec_ptr,
-                                              const void*                                in_data_ptr,
-                                              const size_t&                              in_n_bytes);
-        static void append_call              (std::vector<uint8_t>*                      inout_u8_vec_ptr,
-                                              const uint32_t&                            in_u32_argument,
-                                              const APIInterceptor::APIFunction&         in_function = APIInterceptor::APIFUNCTION_GL_GLACCUM);
-        static void append_call_with_argument(std::vector<uint8_t>*                      inout_u8_vec_ptr,
-                                              const APIInterceptor::APIFunction&         in_function,
-                                              const APIInterceptor::APIFunctionArgument& in_argument,
-                                              const uint32_t&                            in_timestamp_offset);
-        static void append_chunk             (std::vector<uint8_t>*                      inout_u8_vec_ptr,
-                                              const std::vector<uint8_t>&                in_data_u8_vec);
-        static void append_compressed_segment(std::vector<uint8_t>*                      inout_u8_vec_ptr,
-                                              const std::vector<uint8_t>&                in_segment_u8_vec);
-        static void append_file_header       (std::vector<uint8_t>*                      inout_u8_vec_ptr);
-        static void append_header            (std::vector<uint8_t>*                      inout_u8_vec_ptr,
-                                              const uint32_t&                            in_n_api_calls,
-                                              const uint32_t&                            in_n_data_chunks,
-                                              const uint32_t&                            in_n_surfaces);
-        static void append_streamed_segment  (std::vector<uint8_t>*                      inout_u8_vec_ptr,
-                                              const std::vector<uint8_t>&                in_segment_u8_vec);
-        static void append_surface           (std::vector<uint8_t>*                      inout_u8_vec_ptr,
-                                              const std::vector<uint8_t>&                in_data_u8_vec);
+        static void append_bytes              (std::vector<uint8_t>*                                   inout_u8_vec_ptr,
+                                               const void*                                             in_data_ptr,
+                                               const size_t&                                           in_n_bytes);
+        static void append_call               (std::vector<uint8_t>*                                   inout_u8_vec_ptr,
+                                               const uint32_t&                                         in_u32_argument,
+                                               const APIInterceptor::APIFunction&                      in_function = APIInterceptor::APIFUNCTION_GL_GLACCUM);
+        static void append_call_with_argument (std::vector<uint8_t>*                                   inout_u8_vec_ptr,
+                                               const APIInterceptor::APIFunction&                      in_function,
+                                               const APIInterceptor::APIFunctionArgument&              in_argument,
+                                               const uint32_t&                                         in_timestamp_offset);
+        static void append_call_with_arguments(std::vector<uint8_t>*                                   inout_u8_vec_ptr,
+                                               const APIInterceptor::APIFunction&                      in_function,
+                                               const std::vector<APIInterceptor::APIFunctionArgument>& in_argument_vec,
+                                               const uint32_t&                                         in_timestamp_offset);
+        static void append_chunk              (std::vector<uint8_t>*                                   inout_u8_vec_ptr,
+                                               const std::vector<uint8_t>&                             in_data_u8_vec);
+        static void append_compressed_segment (std::vector<uint8_t>*                                   inout_u8_vec_ptr,
+                                               const std::vector<uint8_t>&                             in_segment_u8_vec);
+        static void append_file_header        (std::vector<uint8_t>*                                   inout_u8_vec_ptr);
+        static void append_header             (std::vector<uint8_t>*                                   inout_u8_vec_ptr,
+                                               const uint32_t&                                         in_n_api_calls,
+                                               const uint32_t&                                         in_n_data_chunks,
+                                               const uint32_t&                                         in_n_surfaces);
+        static void append_streamed_segment   (std::vector<uint8_t>*                                   inout_u8_vec_ptr,
+                                               const std::vector<uint8_t>&                             in_segment_u8_vec);
+        static void append_surface            (std::vector<uint8_t>*                                   inout_u8_vec_ptr,
+                                               const std::vector<uint8_t>&                             in_data_u8_vec);
     };
 }
 

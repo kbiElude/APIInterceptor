@@ -5,6 +5,7 @@
 #include "common/argument_reader.h"
 #include "win32_call_executor.h"
 #include <algorithm>
+#include <cstdio>
 #include <string.h>
 
 /* The window class of the windows whose class the dump does not name (an atom). */
@@ -19,14 +20,15 @@ typedef BOOL  (WINAPI* PFNWGLSWAPINTERVALEXTPROC)        (int);
 Replay::ReplayEngineDLL::Win32CallExecutor::Win32CallExecutor(ObjectRemapper*         in_remapper_ptr,
                                                               const WindowClosedFunc& in_window_closed_func,
                                                               const WindowPlacedFunc& in_window_placed_func)
-    :m_are_windows_visible(true),
-     m_current_hdc       (nullptr),
-     m_current_rc        (nullptr),
-     m_has_last_placement(false),
-     m_is_release_pending(false),
-     m_remapper_ptr      (in_remapper_ptr),
-     m_window_closed_func(in_window_closed_func),
-     m_window_placed_func(in_window_placed_func)
+    :m_are_windows_visible           (true),
+     m_current_hdc                   (nullptr),
+     m_current_rc                    (nullptr),
+     m_has_last_placement            (false),
+     m_is_release_pending            (false),
+     m_n_foreign_window_calls_skipped(0),
+     m_remapper_ptr                  (in_remapper_ptr),
+     m_window_closed_func            (in_window_closed_func),
+     m_window_placed_func            (in_window_placed_func)
 {
     const struct
     {
@@ -761,14 +763,17 @@ bool Replay::ReplayEngineDLL::Win32CallExecutor::on_get_dc(const Capture::APIDum
                                                            const IChunkSource&                          in_chunk_source,
                                                            std::string*                                 out_error_ptr)
 {
-    HDC  live_hdc  = nullptr;
-    HWND live_hwnd = nullptr;
-    bool result    = false;
+    uint64_t dumped_window = 0;
+    HDC      live_hdc      = nullptr;
+    HWND     live_hwnd     = nullptr;
+    bool     result        = false;
 
     (void) in_chunk_source;
 
+    dumped_window = in_call.arg_in_vec.at(0).get_ptr_as_u64();
+
     /* GetDC(NULL) is the driver's: it asks for the screen. */
-    if (in_call.arg_in_vec.at(0).get_ptr_as_u64() == 0)
+    if (dumped_window == 0)
     {
         result = true;
 
@@ -780,6 +785,16 @@ bool Replay::ReplayEngineDLL::Win32CallExecutor::on_get_dc(const Capture::APIDum
                         reinterpret_cast<void**>(&live_hwnd),
                         out_error_ptr) == false)
     {
+        /* A window that the replay does not have is the setup dialog of the program or one of a library: nothing of the replay needs its DC. The DC
+         * stays unknown, so a call that uses it (wglMakeCurrent) is the one that ends the replay, if the program does use it.
+         */
+        out_error_ptr->clear();
+
+        report_foreign_window_call("GetDC",
+                                   dumped_window);
+
+        result = true;
+
         goto end;
     }
 
@@ -909,10 +924,11 @@ bool Replay::ReplayEngineDLL::Win32CallExecutor::on_move_window(const Capture::A
     constexpr size_t N_OUT_ARGUMENT_CLIENT_WIDTH  = 6;
     constexpr size_t N_OUT_ARGUMENTS              = 8;
 
-    int  client_height = 0;
-    int  client_width  = 0;
-    HWND live_window   = nullptr;
-    bool result        = false;
+    int      client_height = 0;
+    int      client_width  = 0;
+    uint64_t dumped_window = 0;
+    HWND     live_window   = nullptr;
+    bool     result        = false;
 
     (void) in_chunk_source;
 
@@ -923,6 +939,8 @@ bool Replay::ReplayEngineDLL::Win32CallExecutor::on_move_window(const Capture::A
         goto end;
     }
 
+    dumped_window = in_call.arg_in_vec.at(N_ARGUMENT_WINDOW).get_ptr_as_u64();
+
     /* A window which the replay does not have (e.g. one of the system's libraries) is not the app's. */
     if (get_live_handle(ObjectKind::HWND,
                         in_call.arg_in_vec.at   (N_ARGUMENT_WINDOW),
@@ -930,6 +948,9 @@ bool Replay::ReplayEngineDLL::Win32CallExecutor::on_move_window(const Capture::A
                         out_error_ptr)                               == false)
     {
         out_error_ptr->clear();
+
+        report_foreign_window_call("MoveWindow",
+                                   dumped_window);
 
         result = true;
 
@@ -961,18 +982,27 @@ bool Replay::ReplayEngineDLL::Win32CallExecutor::on_release_dc(const Capture::AP
                                                                const IChunkSource&                          in_chunk_source,
                                                                std::string*                                 out_error_ptr)
 {
-    uint64_t live_hdc  = 0;
-    uint64_t live_hwnd = 0;
-    bool     result    = true;
+    uint64_t dumped_window = 0;
+    uint64_t live_hdc      = 0;
+    uint64_t live_hwnd     = 0;
+    bool     result        = true;
 
     (void) in_chunk_source;
     (void) out_error_ptr;
 
+    dumped_window = in_call.arg_in_vec.at(0).get_ptr_as_u64();
+
     /* Neither the driver's calls (no window), nor a DC which the replay has not got are replayed. */
     if (m_remapper_ptr->get(ObjectKind::HWND,
-                            in_call.arg_in_vec.at(0).get_ptr_as_u64(),
+                            dumped_window,
                            &live_hwnd) == false)
     {
+        if (dumped_window != 0)
+        {
+            report_foreign_window_call("ReleaseDC",
+                                       dumped_window);
+        }
+
         goto end;
     }
 
@@ -1075,6 +1105,7 @@ bool Replay::ReplayEngineDLL::Win32CallExecutor::on_set_window_pos(const Capture
 
     int      client_height = 0;
     int      client_width  = 0;
+    uint64_t dumped_window = 0;
     uint32_t flags         = 0;
     HWND     live_window   = nullptr;
     bool     result        = false;
@@ -1088,6 +1119,8 @@ bool Replay::ReplayEngineDLL::Win32CallExecutor::on_set_window_pos(const Capture
         goto end;
     }
 
+    dumped_window = in_call.arg_in_vec.at(N_ARGUMENT_WINDOW).get_ptr_as_u64();
+
     /* A window which the replay does not have (e.g. one of the system's libraries) is not the app's. */
     if (get_live_handle(ObjectKind::HWND,
                         in_call.arg_in_vec.at   (N_ARGUMENT_WINDOW),
@@ -1095,6 +1128,9 @@ bool Replay::ReplayEngineDLL::Win32CallExecutor::on_set_window_pos(const Capture
                         out_error_ptr)                               == false)
     {
         out_error_ptr->clear();
+
+        report_foreign_window_call("SetWindowPos",
+                                   dumped_window);
 
         result = true;
 
@@ -1419,6 +1455,22 @@ void Replay::ReplayEngineDLL::Win32CallExecutor::reset()
     m_window_signature_map.clear      ();
 }
 
+void Replay::ReplayEngineDLL::Win32CallExecutor::report_foreign_window_call(const char*     in_call_name_ptr,
+                                                                            const uint64_t& in_dumped_window)
+{
+    const bool is_first_call_on_window = m_foreign_window_set.insert(in_dumped_window).second;
+
+    m_n_foreign_window_calls_skipped++;
+
+    if (is_first_call_on_window)
+    {
+        std::fprintf(stderr,
+                     "Replay warning: %s was made on the window 0x%llx, which the replay never created (the setup dialog of the program, for example). The calls on it are skipped.\n",
+                     in_call_name_ptr,
+                     static_cast<unsigned long long>(in_dumped_window) );
+    }
+}
+
 void Replay::ReplayEngineDLL::Win32CallExecutor::resize_window(const HWND& in_live_window,
                                                                const int&  in_client_width,
                                                                const int&  in_client_height)
@@ -1469,9 +1521,20 @@ void Replay::ReplayEngineDLL::Win32CallExecutor::set_windows_visible(const bool&
 
 void Replay::ReplayEngineDLL::Win32CallExecutor::shutdown()
 {
+    const auto n_calls_skipped = static_cast<unsigned long long>(m_n_foreign_window_calls_skipped);
+    const auto n_windows       = static_cast<unsigned long long>(m_foreign_window_set.size() );
+
     reset();
 
     destroy_parked_windows();
+
+    if (n_calls_skipped > 0)
+    {
+        std::fprintf(stderr,
+                     "Replay warning: %llu calls on %llu windows that the replay never created were skipped.\n",
+                     n_calls_skipped,
+                     n_windows);
+    }
 }
 
 bool Replay::ReplayEngineDLL::Win32CallExecutor::take_parked_window(const WindowSignature& in_signature,

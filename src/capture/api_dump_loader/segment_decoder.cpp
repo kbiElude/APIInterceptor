@@ -275,7 +275,7 @@ bool Capture::APIDumpLoader::SegmentDecoder::parse_segment(FrameStream*   inout_
 
     if (in_options.call_kept_func_factory)
     {
-        call_kept_func = in_options.call_kept_func_factory();
+        call_kept_func = in_options.call_kept_func_factory(in_options.start_state);
     }
 
     for (uint32_t n_api_call = 0;

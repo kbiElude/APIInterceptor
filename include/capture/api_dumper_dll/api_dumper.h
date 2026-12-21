@@ -7,6 +7,7 @@
 #define APIDUMPER_H
 
 #include "frame_rate_limiter.h"
+#include "mid_frame_cut_policy.h"
 #include <array>
 #include <atomic>
 #include <deque>
@@ -101,14 +102,20 @@ private:
     /* Private funcs */
     APIDumper();
 
-    /* Cuts at a frame boundary: hands over the recording if enough has piled up, or the last segment if the dump is complete. Call
-     * without the dumper's mutex, from within an intercepted call. Other threads are held out of intercepted calls meanwhile, so no
-     * call is split between segments.
+    /* Whether every recorded call has its results. Needs the dumper's mutex. */
+    bool are_all_calls_completed();
+
+    /* Hands over the recording as a segment (the last one if the dump is complete). Call without the dumper's mutex, from within an intercepted
+     * call, after the call is recorded. Other threads are held out of intercepted calls meanwhile, so no call of theirs is split between segments.
+     * At a frame boundary no call of this thread waits for its results; in the middle of a frame (in_is_mid_frame) one can (a call that made calls
+     * itself), and then no segment is cut. Returns whether a segment was handed over.
      */
-    void cut_segment(const bool& in_is_last);
+    bool cut_segment(const bool& in_is_last,
+                     const bool& in_is_mid_frame);
 
     /* Run when the data chunk store is full (see APIInterceptor::set_data_chunk_drain()). Any thread. Releases all chunks once the dump
-     * is complete; during the dump it frees nothing (segments are cut only between frames), so a frame larger than the store ends the process.
+     * is complete; during the dump it frees nothing itself (segments are cut after calls, see MidFrameCutPolicy), so a call that adds more
+     * than the store holds ends the process.
      */
     void drain_data_chunks();
 
@@ -117,11 +124,15 @@ private:
 
     bool init();
 
+    /* Whether the calls and chunks held are enough for a cut in the middle of a frame (see MidFrameCutPolicy). in_n_calls_held is read under the dumper's mutex. */
+    bool is_mid_frame_cut_due(const uint64_t& in_n_calls_held);
+
     /* After a frame is presented; decides whether to cut. */
     void on_frame_presented();
 
     /* Does the work of cut_segment(), with m_cut.mutex held. */
-    void perform_cut(const bool& in_is_last);
+    bool perform_cut(const bool& in_is_last,
+                     const bool& in_is_mid_frame);
 
     /* Keeps a read surface for its segment. Takes the recorded state's mutex. */
     void store_surface(DumpedSurface in_surface);
@@ -157,6 +168,7 @@ private:
     CutState                                    m_cut;
     Capture::APIDumperDLL::FrameRateLimiterUniquePtr m_frame_rate_limiter_ptr; /* null: the app is not held */
     std::atomic<bool> m_is_dump_complete = {false}; /* last segment handed over; read unlocked by drain_data_chunks() */
+    Capture::APIDumperDLL::MidFrameCutPolicyUniquePtr m_mid_frame_cut_policy_ptr;
     RecordedState     m_recorded;
     Settings          m_settings;
 };

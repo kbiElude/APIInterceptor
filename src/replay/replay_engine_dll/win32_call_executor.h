@@ -22,7 +22,9 @@ namespace Replay
         /* Replays the windowing calls (USER32, GDI32) and the WGL ones, on the replay thread. The windows are created from
          * scratch: the window classes the app registered are not part of the dump, so a class of the same name is
          * registered here. Calls which only ask something (e.g. GetPixelFormat), or which the driver made on its own
-         * (e.g. GetDC of no window), are not replayed: the driver makes them again.
+         * (e.g. GetDC of no window), are not replayed: the driver makes them again. Calls on a window that the replay never
+         * created (the setup dialog of a program, a window of a library) are skipped, each such window with a warning on stderr. The
+         * DC that GetDC of such a window gave is not known to the replay, so a call that uses it (wglMakeCurrent) ends the replay.
          */
         class Win32CallExecutor : public ICallExecutor
         {
@@ -160,6 +162,8 @@ namespace Replay
             void  place_window                 (const HWND&                                  in_window);
             void  pump_messages                ();
             bool  register_window_class        (const std::wstring&                          in_name);
+            void  report_foreign_window_call   (const char*                                  in_call_name_ptr,
+                                                const uint64_t&                              in_dumped_window);
             /* Gives the window the area for drawing that the dump says the program's window had after the call: the outer size is that area plus the frame the
              * replay's window has (the frame of the program depends on the system and on its DPI-awareness, so it is not worked out from the outer size). The
              * window is put in view again.
@@ -184,10 +188,12 @@ namespace Replay
             HDC                                                   m_current_hdc;      /* what the driver has current, as far as the executor made it so */
             HGLRC                                                 m_current_rc;
             std::set<uint64_t>                                    m_deleted_dumped_context_set; /* the contexts (as the dump has them) that the replay has deleted */
+            std::set<uint64_t>                                    m_foreign_window_set;         /* the windows (as the dump has them) that the replay never created and has warned of */
             std::map<APIInterceptor::APIFunction, HandlerFuncPtr> m_handler_func_ptr_map;
             bool                                                  m_has_last_placement;
             bool                                                  m_is_release_pending; /* wglMakeCurrent(0, 0) is not made until another call needs it; a context that is made current again at once is never released */
             WindowPlacement                                       m_last_placement;
+            uint64_t                                              m_n_foreign_window_calls_skipped;
             std::map<HWND, WindowSignature>                       m_parked_window_map;
             std::set<std::wstring>                                m_registered_class_name_set;
             ObjectRemapper*                                       m_remapper_ptr;

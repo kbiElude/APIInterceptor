@@ -32,13 +32,14 @@ namespace Capture
             /* Where a segment is in the file and what it numbers from, as an index of the workload kept by the host says. */
             struct SegmentStart
             {
-                uint64_t file_offset_n_bytes  = 0;
-                uint32_t first_data_chunk_id  = 0;
-                uint64_t first_frame_index    = 0;
-                uint32_t n_frames_ended       = 0;
-                uint64_t n_compressed_bytes   = 0;
-                uint64_t state_n_bytes        = 0; /* in the index file; 0: none */
-                uint64_t state_offset_n_bytes = 0; /* in the index file */
+                uint64_t          file_offset_n_bytes  = 0;
+                uint32_t          first_data_chunk_id  = 0;
+                uint64_t          first_frame_index    = 0;
+                uint32_t          n_frames_ended       = 0;
+                uint64_t          n_compressed_bytes   = 0;
+                SegmentStartState start_state;                 /* what the calls before the segment left open */
+                uint64_t          state_n_bytes        = 0;    /* in the index file; 0: none */
+                uint64_t          state_offset_n_bytes = 0;    /* in the index file */
             };
 
             struct Options

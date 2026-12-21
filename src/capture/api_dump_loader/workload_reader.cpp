@@ -740,6 +740,7 @@ void Capture::APIDumpLoader::WorkloadReader::decode_frame(ZSTD_DCtx*            
             options.chunk_wanted_func      = in_options.chunk_wanted_func;
             options.first_data_chunk_id    = start_iterator->first_data_chunk_id;
             options.first_frame_index      = start_iterator->first_frame_index;
+            options.start_state            = start_iterator->start_state;
         }
     }
 
