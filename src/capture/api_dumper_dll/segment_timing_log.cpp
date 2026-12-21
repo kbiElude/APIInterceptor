@@ -93,6 +93,7 @@ void Capture::APIDumperDLL::SegmentTimingLog::on_segment_written(const SegmentWr
     m_state.totals.n_file_bytes                += in_timing.n_file_bytes;
     m_state.totals.n_microseconds_compressing  += in_timing.n_microseconds_compressing;
     m_state.totals.n_microseconds_flushing     += in_timing.n_microseconds_flushing;
+    m_state.totals.n_microseconds_freeing      += in_timing.n_microseconds_freeing;
     m_state.totals.n_microseconds_serializing  += in_timing.n_microseconds_serializing;
     m_state.totals.n_microseconds_writing      += in_timing.n_microseconds_total;
 
@@ -100,7 +101,7 @@ void Capture::APIDumperDLL::SegmentTimingLog::on_segment_written(const SegmentWr
                                                          in_timing.n_microseconds_total);
 
     ::fprintf(m_state.file_handle,
-              "%9.3f s  written %" PRIu64 ": %" PRIu64 " calls, %.2f MB in the file, took %.1f ms (serializing %.1f, compressing %.1f, flushing %.1f)\n",
+              "%9.3f s  written %" PRIu64 ": %" PRIu64 " calls, %.2f MB in the file, took %.1f ms (serializing %.1f, compressing %.1f, flushing %.1f), then freeing %.1f ms\n",
               n_seconds,
               in_timing.segment_index,
               in_timing.n_api_calls,
@@ -108,7 +109,8 @@ void Capture::APIDumperDLL::SegmentTimingLog::on_segment_written(const SegmentWr
               get_n_milliseconds(in_timing.n_microseconds_total),
               get_n_milliseconds(in_timing.n_microseconds_serializing),
               get_n_milliseconds(in_timing.n_microseconds_compressing),
-              get_n_milliseconds(in_timing.n_microseconds_flushing) );
+              get_n_milliseconds(in_timing.n_microseconds_flushing),
+              get_n_milliseconds(in_timing.n_microseconds_freeing) );
     ::fflush(m_state.file_handle);
 }
 
@@ -123,7 +125,8 @@ void Capture::APIDumperDLL::SegmentTimingLog::write_summary()
 
         const Totals&  totals               = m_state.totals;
         const uint64_t n_microseconds_alive = m_state.stopwatch.get_n_elapsed_microseconds();
-        const double   writer_busy_percent  = (n_microseconds_alive > 0) ? 100.0 * static_cast<double>(totals.n_microseconds_writing) / static_cast<double>(n_microseconds_alive)
+        const uint64_t n_microseconds_busy  = totals.n_microseconds_writing + totals.n_microseconds_freeing;
+        const double   writer_busy_percent  = (n_microseconds_alive > 0) ? 100.0 * static_cast<double>(n_microseconds_busy) / static_cast<double>(n_microseconds_alive)
                                                                          : 0.0;
 
         ::fprintf(m_state.file_handle,
@@ -142,14 +145,15 @@ void Capture::APIDumperDLL::SegmentTimingLog::write_summary()
                   "  holding the other threads back so that a segment could be cut took %.1f ms in all\n",
                   get_n_milliseconds(totals.n_microseconds_quiescing) );
         ::fprintf(m_state.file_handle,
-                  "  the writer was busy %.1f ms of %.1f ms (%.0f%%), %.1f ms the longest segment: serializing %.1f ms, compressing %.1f ms, flushing %.1f ms\n",
-                  get_n_milliseconds(totals.n_microseconds_writing),
+                  "  the writer was busy %.1f ms of %.1f ms (%.0f%%), %.1f ms the longest segment: serializing %.1f ms, compressing %.1f ms, flushing %.1f ms, freeing %.1f ms\n",
+                  get_n_milliseconds(n_microseconds_busy),
                   get_n_milliseconds(n_microseconds_alive),
                   writer_busy_percent,
                   get_n_milliseconds(totals.max_n_microseconds_writing),
                   get_n_milliseconds(totals.n_microseconds_serializing),
                   get_n_milliseconds(totals.n_microseconds_compressing),
-                  get_n_milliseconds(totals.n_microseconds_flushing) );
+                  get_n_milliseconds(totals.n_microseconds_flushing),
+                  get_n_milliseconds(totals.n_microseconds_freeing) );
 
         ::fflush(m_state.file_handle);
     }

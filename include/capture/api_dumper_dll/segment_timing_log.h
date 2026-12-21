@@ -50,6 +50,7 @@ namespace Capture
                 uint64_t n_file_bytes                        = 0;
                 uint64_t n_microseconds_compressing          = 0;
                 uint64_t n_microseconds_flushing             = 0;
+                uint64_t n_microseconds_freeing              = 0;
                 uint64_t n_microseconds_quiescing            = 0;
                 uint64_t n_microseconds_serializing          = 0;
                 uint64_t n_microseconds_waiting_for_room     = 0;

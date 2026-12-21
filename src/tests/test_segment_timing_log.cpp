@@ -56,6 +56,7 @@ TEST(SegmentTimingLog, ACutAndItsWriteGetALineEach)
         write_timing.n_file_bytes               = 2 * 1024 * 1024;
         write_timing.n_microseconds_compressing = 150 * N_MICROSECONDS_PER_MILLISECOND;
         write_timing.n_microseconds_flushing    = 5 * N_MICROSECONDS_PER_MILLISECOND;
+        write_timing.n_microseconds_freeing     = 30 * N_MICROSECONDS_PER_MILLISECOND;
         write_timing.n_microseconds_serializing = 100 * N_MICROSECONDS_PER_MILLISECOND;
         write_timing.n_microseconds_total       = 255 * N_MICROSECONDS_PER_MILLISECOND;
         write_timing.segment_index              = 7;
@@ -68,7 +69,7 @@ TEST(SegmentTimingLog, ACutAndItsWriteGetALineEach)
 
     EXPECT_NE(text.find("cut 7 (mid-frame): 266305 calls, 3.0 MB held, waited 40.0 ms for room, held the other threads back 2.0 ms, 2 in flight"),
               std::string::npos) << text;
-    EXPECT_NE(text.find("written 7: 266305 calls, 2.00 MB in the file, took 255.0 ms (serializing 100.0, compressing 150.0, flushing 5.0)"),
+    EXPECT_NE(text.find("written 7: 266305 calls, 2.00 MB in the file, took 255.0 ms (serializing 100.0, compressing 150.0, flushing 5.0), then freeing 30.0 ms"),
               std::string::npos) << text;
 
     std::filesystem::remove(path);
@@ -98,6 +99,7 @@ TEST(SegmentTimingLog, TheSummaryAddsUpWhatWasLoggedAndIsWrittenOnce)
             cut_timing.segment_index                   = n_segment;
 
             write_timing.n_file_bytes               = 1024 * 1024;
+            write_timing.n_microseconds_freeing     = 4 * N_MICROSECONDS_PER_MILLISECOND;
             write_timing.n_microseconds_total       = 10 * N_MICROSECONDS_PER_MILLISECOND;
             write_timing.segment_index              = n_segment;
 
@@ -114,6 +116,11 @@ TEST(SegmentTimingLog, TheSummaryAddsUpWhatWasLoggedAndIsWrittenOnce)
     EXPECT_NE(text.find("summary: 3 segments cut (2 in the middle of a frame), 3 written, 3.0 MB in the file"),
               std::string::npos) << text;
     EXPECT_NE(text.find("waited for the writer in 1 cuts for longer than 10 ms: 32.0 ms in all, 30.0 ms the longest"),
+              std::string::npos) << text;
+    /* Writing 3 x 10 ms and freeing 3 x 4 ms. */
+    EXPECT_NE(text.find("the writer was busy 42.0 ms of "),
+              std::string::npos) << text;
+    EXPECT_NE(text.find("freeing 12.0 ms"),
               std::string::npos) << text;
     EXPECT_EQ(text.find("summary:"),
               text.rfind("summary:") ) << "The summary was written twice:\n" << text;

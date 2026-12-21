@@ -36,13 +36,14 @@ namespace Capture
             uint64_t segment_index                   = 0;
         };
 
-        /* What writing a segment took the writer. serializing + compressing + flushing is total, give or take. */
+        /* What writing a segment took the writer. serializing + compressing + flushing is total, give or take; freeing comes after it. */
         struct SegmentWriteTiming
         {
             uint64_t n_api_calls                = 0;
             uint64_t n_file_bytes               = 0; /* the segment takes in the file                                */
             uint64_t n_microseconds_compressing = 0; /* in the compressor, which also writes what it makes to the file */
             uint64_t n_microseconds_flushing    = 0;
+            uint64_t n_microseconds_freeing     = 0; /* releasing the calls and the data of the segment once it is written */
             uint64_t n_microseconds_serializing = 0; /* putting the calls into bytes                                 */
             uint64_t n_microseconds_total       = 0;
             uint64_t segment_index              = 0;

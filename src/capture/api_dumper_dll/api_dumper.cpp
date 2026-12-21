@@ -786,11 +786,22 @@ void APIDumper::submit_segment(const bool& in_is_last)
         m_recorded.file_handle = nullptr;
     }
 
-    /* The writer tells the log how long the segment took once it is written. */
+    /* The writer frees what the segment holds, which takes a while for millions of calls, and tells the log how long the write and the freeing took. */
     const auto write_func = [this, job_ptr, segment_index]()
     {
-        const Capture::APIDumperDLL::SegmentWriteTiming write_timing = write_segment(*job_ptr,
-                                                                                      segment_index);
+        Capture::APIDumperDLL::SegmentWriteTiming write_timing = write_segment(*job_ptr,
+                                                                                segment_index);
+
+        {
+            const Capture::APIDumperDLL::Stopwatch stopwatch;
+
+            {
+                /* Whoever holds the job pointer last, the data is freed here. */
+                const SegmentJob released_job(std::move(*job_ptr) );
+            }
+
+            write_timing.n_microseconds_freeing = stopwatch.get_n_elapsed_microseconds();
+        }
 
         if (m_timing_log_ptr != nullptr)
         {
