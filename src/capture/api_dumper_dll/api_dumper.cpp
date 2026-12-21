@@ -74,11 +74,7 @@ bool APIDumper::are_all_calls_completed()
         return (in_api_call.is_completed == false);
     };
 
-    const auto iterator = std::find_if(m_recorded.api_call_deque.begin(),
-                                       m_recorded.api_call_deque.end  (),
-                                       is_pending_func);
-
-    return (iterator == m_recorded.api_call_deque.end() );
+    return (m_recorded.api_call_sequence.find_first_ptr(is_pending_func) == nullptr);
 }
 
 APIDumperUniquePtr APIDumper::create()
@@ -160,7 +156,7 @@ uint64_t APIDumper::get_n_unwritten_bytes()
         }
     }
 
-    return m_recorded.api_call_deque.size() * sizeof(DumpedAPICall) + m_recorded.n_chunk_bytes_counted + m_recorded.n_surface_bytes;
+    return m_recorded.api_call_sequence.get_n_elements() * sizeof(DumpedAPICall) + m_recorded.n_chunk_bytes_counted + m_recorded.n_surface_bytes;
 }
 
 bool APIDumper::init()
@@ -411,26 +407,24 @@ void APIDumper::on_post_callback(APIInterceptor::APIFunction                in_a
                       (in_api_call.is_completed == false);
             };
 
-            auto deque_iterator = std::find_if(this_ptr->m_recorded.api_call_deque.rbegin(),
-                                               this_ptr->m_recorded.api_call_deque.rend  (),
-                                               is_pending_call_func);
+            DumpedAPICall* const pending_call_ptr = this_ptr->m_recorded.api_call_sequence.find_last_ptr(is_pending_call_func);
 
-            if (deque_iterator != this_ptr->m_recorded.api_call_deque.rend() )
+            if (pending_call_ptr != nullptr)
             {
                 if (in_n_arguments_out > APIInterceptor::MAX_N_FUNCTION_ARGUMENTS)
                 {
                     AI_FAIL_UNSUPPORTED(in_n_arguments_out);
                 }
 
-                deque_iterator->is_completed    =  true;
-                deque_iterator->n_arguments_out =  in_n_arguments_out;
-                deque_iterator->returned_value  = *in_returned_value_ptr;
+                pending_call_ptr->is_completed    =  true;
+                pending_call_ptr->n_arguments_out =  in_n_arguments_out;
+                pending_call_ptr->returned_value  = *in_returned_value_ptr;
 
                 for (uint32_t n_arg = 0;
                               n_arg < in_n_arguments_out;
                             ++n_arg)
                 {
-                    deque_iterator->arguments_out[n_arg] = in_arguments_out_ptr[n_arg];
+                    pending_call_ptr->arguments_out[n_arg] = in_arguments_out_ptr[n_arg];
                 }
             }
         }
@@ -445,7 +439,7 @@ void APIDumper::on_post_callback(APIInterceptor::APIFunction                in_a
             is_frame_presented = true;
         }
 
-        n_calls_held = this_ptr->m_recorded.api_call_deque.size();
+        n_calls_held = this_ptr->m_recorded.api_call_sequence.get_n_elements();
     }
 
     if (is_frame_presented)
@@ -522,7 +516,7 @@ void APIDumper::on_pre_callback(APIInterceptor::APIFunction                in_ap
             {
                 std::lock_guard<std::mutex> guard(this_ptr->m_recorded.mutex);
 
-                this_ptr->m_recorded.api_call_deque.emplace_back(new_item);
+                this_ptr->m_recorded.api_call_sequence.push_back(new_item);
             }
         }
     }
@@ -751,7 +745,7 @@ void APIDumper::store_surface(DumpedSurface in_surface)
 
 void APIDumper::submit_segment(const bool& in_is_last)
 {
-    const uint64_t      n_api_calls   = m_recorded.api_call_deque.size();
+    const uint64_t      n_api_calls   = m_recorded.api_call_sequence.get_n_elements();
     const uint64_t      n_bytes       = get_n_unwritten_bytes();
     SegmentJobSharedPtr job_ptr(new SegmentJob() );
     const uint64_t      segment_index = m_recorded.n_segments_cut;
@@ -761,7 +755,7 @@ void APIDumper::submit_segment(const bool& in_is_last)
         const uint32_t n_data_chunks    = APIInterceptor::get_n_data_chunks() - first_data_chunk;
 
         /* The render thread only moves the data around; serializing and writing it is up to the writer. */
-        job_ptr->api_call_deque.swap(m_recorded.api_call_deque);
+        job_ptr->api_call_sequence.swap(m_recorded.api_call_sequence);
 
         job_ptr->file_handle       = m_recorded.file_handle;
         job_ptr->should_close_file = in_is_last;
@@ -874,7 +868,7 @@ Capture::APIDumperDLL::SegmentWriteTiming APIDumper::write_segment(const Segment
 
     if (writer_ptr != nullptr)
     {
-        const uint32_t       n_api_calls       = static_cast<uint32_t>(in_job.api_call_deque.size() );
+        const uint32_t       n_api_calls       = static_cast<uint32_t>(in_job.api_call_sequence.get_n_elements() );
         const uint32_t       n_data_chunks     = static_cast<uint32_t>(in_job.data_chunk_vec.size() );
         const uint32_t       n_dumped_surfaces = static_cast<uint32_t>(in_job.surface_vec.size   () );
         std::vector<uint8_t> helper_u8_vec;
@@ -915,8 +909,12 @@ Capture::APIDumperDLL::SegmentWriteTiming APIDumper::write_segment(const Segment
         flush_func();
 
         /* Follow with API calls ..*/
-        for (const auto& current_api_call : in_job.api_call_deque)
+        for (uint32_t n_call = 0;
+                      n_call < n_api_calls;
+                    ++n_call)
         {
+            const DumpedAPICall& current_api_call = in_job.api_call_sequence.get(n_call);
+
             uint8_t*   helper_u8_ptr          =  nullptr;
             const auto helper_u8_vec_pre_size =  helper_u8_vec.size();
 

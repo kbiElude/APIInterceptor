@@ -6,13 +6,13 @@
 #if !defined(APIDUMPER_H)
 #define APIDUMPER_H
 
+#include "block_sequence.h"
 #include "frame_rate_limiter.h"
 #include "mid_frame_cut_policy.h"
 #include "segment_timing_log.h"
 #include "segment_writer_queue.h"
 #include <array>
 #include <atomic>
-#include <deque>
 #include <memory>
 #include <mutex>
 #include <stdio.h>
@@ -52,6 +52,9 @@ private:
         uint64_t                            timestamp_qpc                                           = 0;     /* when the call was intercepted */
     };
 
+    /* Millions of calls are recorded in a segment: see BlockSequence. */
+    typedef Capture::APIDumperDLL::BlockSequence<DumpedAPICall> DumpedAPICallSequence;
+
     struct DumpedSurface
     {
         std::array<uint32_t, 2>                extents_u32vec2;
@@ -61,7 +64,7 @@ private:
     /* Recorded and not yet handed to the writer. All but n_frames_dumped (also read unlocked) need mutex held. */
     struct RecordedState
     {
-        std::deque<DumpedAPICall>  api_call_deque;                  /* no big reallocations on the render thread */
+        DumpedAPICallSequence      api_call_sequence;               /* grows by blocks: no big reallocations on the render thread */
         uint32_t                   chunk_scan_cursor     = 0;       /* first chunk not yet in n_chunk_bytes_counted */
         FILE*                      file_handle           = nullptr;
         bool                       is_workload_written   = false;
@@ -83,7 +86,7 @@ private:
     /* A workload segment handed to the writer. */
     struct SegmentJob
     {
-        std::deque<DumpedAPICall>          api_call_deque;
+        DumpedAPICallSequence              api_call_sequence;
         std::vector<std::vector<uint8_t> > data_chunk_vec;
         FILE*                              file_handle       = nullptr;
         bool                               should_close_file = false;
