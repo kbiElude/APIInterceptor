@@ -8,13 +8,14 @@
 
 #include "frame_rate_limiter.h"
 #include "mid_frame_cut_policy.h"
+#include "segment_timing_log.h"
+#include "segment_writer_queue.h"
 #include <array>
 #include <atomic>
 #include <deque>
 #include <memory>
 #include <mutex>
 #include <stdio.h>
-#include <thread>
 #include <vector>
 
 /* Forward decls */
@@ -31,11 +32,11 @@ public:
 
 private:
     /* Private types */
-    /* mutex is held while a segment is cut and taken before RecordedState::mutex; writer_thread needs it (except in the destructor). */
+    /* mutex is held while a segment is cut and taken before RecordedState::mutex; timing, what the cut in hand has cost so far, needs it. */
     struct CutState
     {
-        std::mutex  mutex;
-        std::thread writer_thread;
+        std::mutex                              mutex;
+        Capture::APIDumperDLL::SegmentCutTiming timing;
     };
 
     struct DumpedAPICall
@@ -68,6 +69,7 @@ private:
         uint64_t                   n_chunk_bytes_counted = 0;       /* of the chunks not handed over yet   */
         uint32_t                   n_data_chunks_written = 0;       /* handed over                         */
         std::atomic<uint32_t>      n_frames_dumped;
+        uint64_t                   n_segments_cut        = 0;       /* handed over; the number of the next one */
         uint64_t                   n_surface_bytes       = 0;       /* of the surfaces not handed over yet */
         std::vector<DumpedSurface> surface_vec;
 
@@ -78,7 +80,7 @@ private:
         }
     };
 
-    /* A workload segment handed to the writer thread. */
+    /* A workload segment handed to the writer. */
     struct SegmentJob
     {
         std::deque<DumpedAPICall>          api_call_deque;
@@ -88,7 +90,8 @@ private:
         std::vector<DumpedSurface>         surface_vec;
     };
 
-    typedef std::unique_ptr<SegmentJob> SegmentJobUniquePtr;
+    /* The function that writes the segment holds it: it is released once the segment is written. */
+    typedef std::shared_ptr<SegmentJob> SegmentJobSharedPtr;
 
     /* Set once while initializing, read-only afterwards. */
     struct Settings
@@ -137,12 +140,16 @@ private:
     /* Keeps a read surface for its segment. Takes the recorded state's mutex. */
     void store_surface(DumpedSurface in_surface);
 
-    /* Hands the recording to the writer thread as a segment; blocks only until the previous segment is on disk. Needs the dumper's mutex. */
+    /* Hands the recording to the writer as a segment and logs the cut. Does not block: perform_cut() makes room first. Needs the dumper's mutex. */
     void submit_segment(const bool& in_is_last);
 
+    /* Returns once all that was handed over is written. */
     void wait_for_writer();
     void write_workload ();
 
+
+    /* Where the file is written to, or 0 if that cannot be told. */
+    static uint64_t get_n_file_bytes(FILE* in_file_handle);
 
     static void on_post_callback  (APIInterceptor::APIFunction                in_api_func,
                                    void*                                      in_user_arg_ptr,
@@ -162,7 +169,9 @@ private:
                                    const APIInterceptor::APIFunctionArgument* in_arguments_in_ptr,
                                    DumpedSurface*                             out_surface_ptr);
 
-    static void write_segment     (SegmentJobUniquePtr                        in_job_ptr);
+    /* Runs on the writer thread. */
+    static Capture::APIDumperDLL::SegmentWriteTiming write_segment(const SegmentJob& in_job,
+                                                                   const uint64_t&   in_segment_index);
 
     /* Private vars */
     CutState                                    m_cut;
@@ -171,6 +180,8 @@ private:
     Capture::APIDumperDLL::MidFrameCutPolicyUniquePtr m_mid_frame_cut_policy_ptr;
     RecordedState     m_recorded;
     Settings          m_settings;
+    Capture::APIDumperDLL::SegmentTimingLogUniquePtr   m_timing_log_ptr;   /* null: nothing is logged                                            */
+    Capture::APIDumperDLL::SegmentWriterQueueUniquePtr m_writer_queue_ptr; /* declared last: ends first, and its thread uses the log             */
 };
 
 #endif /* APIDUMPER_H */

@@ -26,6 +26,9 @@ if (APIINTERCEPTOR_BUILD_TESTS)
     add_executable(APIInterceptorTests ${APIInterceptorTestsSources}
                                        "${APIInterceptor_SOURCE_DIR}/src/capture/api_dumper_dll/frame_rate_limiter.cpp"
                                        "${APIInterceptor_SOURCE_DIR}/src/capture/api_dumper_dll/mid_frame_cut_policy.cpp"
+                                       "${APIInterceptor_SOURCE_DIR}/src/capture/api_dumper_dll/segment_timing_log.cpp"
+                                       "${APIInterceptor_SOURCE_DIR}/src/capture/api_dumper_dll/segment_writer_queue.cpp"
+                                       "${APIInterceptor_SOURCE_DIR}/src/capture/api_dumper_dll/stopwatch.cpp"
                                        "${APIInterceptor_SOURCE_DIR}/src/capture/api_dumper_dll/zstd_file_writer.cpp"
                                        "${APIInterceptor_SOURCE_DIR}/src/common/api_call_gate.cpp"
                                        "${APIInterceptor_SOURCE_DIR}/src/common/callback_registry.cpp"

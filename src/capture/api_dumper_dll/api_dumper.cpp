@@ -14,11 +14,13 @@
 #include "d3d7_swapchain_reader.h"
 #include "d3d8_swapchain_reader.h"
 #include "opengl_swapchain_reader.h"
+#include "stopwatch.h"
 #include "zstd_file_writer.h"
 #include <algorithm>
 #include <cassert>
 #include <mutex>
 #include <string.h>
+#include <thread>
 
 /* Used by the constructor. */
 static constexpr uint64_t DEFAULT_N_BYTES_BEFORE_SPILL = 128ull * 1024 * 1024;
@@ -35,6 +37,15 @@ static constexpr uint64_t MID_FRAME_CUT_N_CALLS_TO_WAIT_AFTER_FAILURE = 8192;
 
 /* Once the dump is complete nothing reads the chunks, and the program has its address space to itself: the store may hold this much. */
 static constexpr uint64_t CHUNK_STORE_N_BYTES_AFTER_DUMP = 16ull * 1024 * 1024;
+
+/* Next to the dump, in the folder the program runs from. */
+static constexpr char TIMING_LOG_FILE_NAME[] = "apidumper_writer.log";
+
+/* The writer may be this many segments behind the program (the one it is writing included) before the program waits for it, and the segments hold no more
+ * than this many spill thresholds between them: the address space of a 32-bit program is all there is.
+ */
+static constexpr uint32_t WRITER_QUEUE_MAX_N_SEGMENTS     = 3;
+static constexpr uint64_t WRITER_QUEUE_N_SPILL_THRESHOLDS = 4;
 
 APIDumper::APIDumper()
 {
@@ -119,6 +130,14 @@ void APIDumper::drain_data_chunks()
     {
         APIInterceptor::release_all_data_chunks();
     }
+}
+
+uint64_t APIDumper::get_n_file_bytes(FILE* in_file_handle)
+{
+    const int64_t file_position = ::_ftelli64(in_file_handle);
+
+    return (file_position > 0) ? static_cast<uint64_t>(file_position)
+                               : 0;
 }
 
 uint64_t APIDumper::get_n_unwritten_bytes()
@@ -231,6 +250,22 @@ bool APIDumper::init()
         m_mid_frame_cut_policy_ptr.reset(new Capture::APIDumperDLL::MidFrameCutPolicy(max_n_calls,
                                                                                        m_settings.n_bytes_before_spill,
                                                                                        MID_FRAME_CUT_N_CALLS_TO_WAIT_AFTER_FAILURE) );
+    }
+
+    /* Segments are written on a thread of their own, which must neither disturb the program nor be recorded. What the program waits for it is logged. */
+    {
+        const auto thread_start_func = []()
+        {
+            ::SetThreadPriority(::GetCurrentThread(),
+                                THREAD_PRIORITY_BELOW_NORMAL);
+
+            APIInterceptor::disable_callbacks_for_this_thread();
+        };
+
+        m_timing_log_ptr   = Capture::APIDumperDLL::SegmentTimingLog::create(TIMING_LOG_FILE_NAME);
+        m_writer_queue_ptr = Capture::APIDumperDLL::SegmentWriterQueue::create(WRITER_QUEUE_MAX_N_SEGMENTS,
+                                                                               WRITER_QUEUE_N_SPILL_THRESHOLDS * m_settings.n_bytes_before_spill,
+                                                                               thread_start_func);
     }
 
     /* The hooks make data chunks whether or not a callback takes them, so the store has to be kept from filling the address space of the program. */
@@ -514,6 +549,12 @@ void APIDumper::on_process_exiting(void* in_user_arg_ptr)
     }
 
     this_ptr->wait_for_writer();
+
+    /* The process may go without destroying the dumper. */
+    if (this_ptr->m_timing_log_ptr != nullptr)
+    {
+        this_ptr->m_timing_log_ptr->write_summary();
+    }
 }
 
 bool APIDumper::perform_cut(const bool& in_is_last,
@@ -524,10 +565,29 @@ bool APIDumper::perform_cut(const bool& in_is_last,
     bool               is_quiescent       = false;
     bool               result             = false;
 
-    /* Waiting for the previous segment to be written must not hold back the other threads. */
-    wait_for_writer();
+    m_cut.timing              = Capture::APIDumperDLL::SegmentCutTiming();
+    m_cut.timing.is_mid_frame = in_is_mid_frame;
 
-    is_quiescent = APIInterceptor::try_quiesce_api_calls(QUIESCE_TIMEOUT_MS);
+    /* Waiting for the writer to be far enough on must not hold back the other threads. */
+    {
+        uint64_t n_bytes_to_hand_over = 0;
+
+        {
+            std::lock_guard<std::mutex> guard(m_recorded.mutex);
+
+            n_bytes_to_hand_over = get_n_unwritten_bytes();
+        }
+
+        m_cut.timing.n_microseconds_waiting_for_room = m_writer_queue_ptr->wait_for_room(n_bytes_to_hand_over);
+    }
+
+    {
+        const Capture::APIDumperDLL::Stopwatch stopwatch;
+
+        is_quiescent = APIInterceptor::try_quiesce_api_calls(QUIESCE_TIMEOUT_MS);
+
+        m_cut.timing.n_microseconds_quiescing = stopwatch.get_n_elapsed_microseconds();
+    }
 
     /* Some thread is stuck in a call. A spill can wait for the next frame, or for the next call, but the last segment cannot. */
     if (is_quiescent == false &&
@@ -691,10 +751,10 @@ void APIDumper::store_surface(DumpedSurface in_surface)
 
 void APIDumper::submit_segment(const bool& in_is_last)
 {
-    SegmentJobUniquePtr job_ptr(new SegmentJob() );
-
-    /* Blocks only if the writer is still busy with the previous segment. */
-    wait_for_writer();
+    const uint64_t      n_api_calls   = m_recorded.api_call_deque.size();
+    const uint64_t      n_bytes       = get_n_unwritten_bytes();
+    SegmentJobSharedPtr job_ptr(new SegmentJob() );
+    const uint64_t      segment_index = m_recorded.n_segments_cut;
 
     {
         const uint32_t first_data_chunk = m_recorded.n_data_chunks_written;
@@ -718,41 +778,66 @@ void APIDumper::submit_segment(const bool& in_is_last)
         m_recorded.n_surface_bytes       = 0;
     }
 
+    m_recorded.n_segments_cut++;
+
     /* The writer owns the file from now on. */
     if (in_is_last)
     {
         m_recorded.file_handle = nullptr;
     }
 
-    m_cut.writer_thread = std::thread(&APIDumper::write_segment,
-                                  std::move(job_ptr) );
+    /* The writer tells the log how long the segment took once it is written. */
+    const auto write_func = [this, job_ptr, segment_index]()
+    {
+        const Capture::APIDumperDLL::SegmentWriteTiming write_timing = write_segment(*job_ptr,
+                                                                                      segment_index);
+
+        if (m_timing_log_ptr != nullptr)
+        {
+            m_timing_log_ptr->on_segment_written(write_timing);
+        }
+    };
+
+    m_cut.timing.is_last              = in_is_last;
+    m_cut.timing.n_api_calls          = n_api_calls;
+    m_cut.timing.n_bytes              = n_bytes;
+    m_cut.timing.n_segments_in_flight = m_writer_queue_ptr->submit(write_func,
+                                                                   n_bytes);
+    m_cut.timing.segment_index        = segment_index;
+
+    if (m_timing_log_ptr != nullptr)
+    {
+        m_timing_log_ptr->on_segment_cut(m_cut.timing);
+    }
+
+    m_cut.timing = Capture::APIDumperDLL::SegmentCutTiming();
 }
 
 void APIDumper::wait_for_writer()
 {
-    if (m_cut.writer_thread.joinable() )
+    if (m_writer_queue_ptr != nullptr)
     {
-        m_cut.writer_thread.join();
+        m_writer_queue_ptr->wait_until_idle();
     }
 }
 
-void APIDumper::write_segment(SegmentJobUniquePtr in_job_ptr)
+Capture::APIDumperDLL::SegmentWriteTiming APIDumper::write_segment(const SegmentJob& in_job,
+                                                                   const uint64_t&   in_segment_index)
 {
-    /* Compression runs on the low-priority writer thread; the app waits for it in submit_segment(), so the compressor uses worker threads (same file size). */
+    /* Compression runs on the low-priority writer thread, which the app only waits for when it is far behind (see SegmentWriterQueue), so the compressor uses worker threads (same file size). */
     constexpr int    COMPRESSION_LEVEL         = 3;
     constexpr int    MAX_N_COMPRESSION_WORKERS = 8;
     constexpr int    N_CORES_LEFT_TO_THE_APP   = 2;
     constexpr size_t N_SEGMENT_COUNTS          = 3; /* API calls, data chunks, surfaces */
     constexpr size_t N_SURFACE_HEADER_FIELDS   = 3; /* width, height, n bytes           */
 
-    FILE* const                                    file_handle = in_job_ptr->file_handle;
+    FILE* const                                    file_handle                = in_job.file_handle;
+    uint64_t                                       n_file_bytes_before        = 0;
+    uint64_t                                       n_microseconds_compressing = 0;
+    uint64_t                                       n_microseconds_flushing    = 0;
+    Capture::APIDumperDLL::SegmentWriteTiming      result;
+    const Capture::APIDumperDLL::Stopwatch         total_stopwatch;
     Capture::APIDumperDLL::ZstdFileWriterUniquePtr writer_ptr;
-
-    /* The writer must not disturb the app, nor be recorded. */
-    ::SetThreadPriority(::GetCurrentThread(),
-                        THREAD_PRIORITY_BELOW_NORMAL);
-
-    APIInterceptor::disable_callbacks_for_this_thread();
 
     if (file_handle != nullptr)
     {
@@ -772,22 +857,36 @@ void APIDumper::write_segment(SegmentJobUniquePtr in_job_ptr)
         writer_ptr = Capture::APIDumperDLL::ZstdFileWriter::create(file_handle,
                                                                    COMPRESSION_LEVEL,
                                                                    n_workers);
+
+        n_file_bytes_before = get_n_file_bytes(file_handle);
     }
 
     if (writer_ptr != nullptr)
     {
-        const uint32_t       n_api_calls       = static_cast<uint32_t>(in_job_ptr->api_call_deque.size() );
-        const uint32_t       n_data_chunks     = static_cast<uint32_t>(in_job_ptr->data_chunk_vec.size() );
-        const uint32_t       n_dumped_surfaces = static_cast<uint32_t>(in_job_ptr->surface_vec.size   () );
+        const uint32_t       n_api_calls       = static_cast<uint32_t>(in_job.api_call_deque.size() );
+        const uint32_t       n_data_chunks     = static_cast<uint32_t>(in_job.data_chunk_vec.size() );
+        const uint32_t       n_dumped_surfaces = static_cast<uint32_t>(in_job.surface_vec.size   () );
         std::vector<uint8_t> helper_u8_vec;
+
+        /* Everything that goes through the compressor is timed: it also writes what it makes to the file. */
+        const auto compress_func = [&](const void*   in_data_ptr,
+                                       const size_t& in_n_bytes)
+        {
+            const Capture::APIDumperDLL::Stopwatch stopwatch;
+
+            writer_ptr->write(in_data_ptr,
+                              in_n_bytes);
+
+            n_microseconds_compressing += stopwatch.get_n_elapsed_microseconds();
+        };
 
         /* Items are written out as they are put together, so that a big segment need not exist in memory twice. */
         const auto flush_func = [&]()
         {
             if (helper_u8_vec.empty() == false)
             {
-                writer_ptr->write(helper_u8_vec.data(),
-                                  helper_u8_vec.size() );
+                compress_func(helper_u8_vec.data(),
+                              helper_u8_vec.size() );
 
                 helper_u8_vec.clear();
             }
@@ -805,7 +904,7 @@ void APIDumper::write_segment(SegmentJobUniquePtr in_job_ptr)
         flush_func();
 
         /* Follow with API calls ..*/
-        for (const auto& current_api_call : in_job_ptr->api_call_deque)
+        for (const auto& current_api_call : in_job.api_call_deque)
         {
             uint8_t*   helper_u8_ptr          =  nullptr;
             const auto helper_u8_vec_pre_size =  helper_u8_vec.size();
@@ -848,7 +947,7 @@ void APIDumper::write_segment(SegmentJobUniquePtr in_job_ptr)
         }
 
         /* ..through data chunks (a chunk which was not available is stored empty, so that chunk IDs keep matching) */
-        for (const auto& current_data_chunk_u8_vec : in_job_ptr->data_chunk_vec)
+        for (const auto& current_data_chunk_u8_vec : in_job.data_chunk_vec)
         {
             const uint32_t data_chunk_size = static_cast<uint32_t>(current_data_chunk_u8_vec.size() );
 
@@ -860,13 +959,13 @@ void APIDumper::write_segment(SegmentJobUniquePtr in_job_ptr)
 
             if (data_chunk_size > 0)
             {
-                writer_ptr->write(current_data_chunk_u8_vec.data(),
-                                  data_chunk_size);
+                compress_func(current_data_chunk_u8_vec.data(),
+                              data_chunk_size);
             }
         }
 
         /* ..finishing off with dumped surfaces, if any */
-        for (const auto& current_surface : in_job_ptr->surface_vec)
+        for (const auto& current_surface : in_job.surface_vec)
         {
             helper_u8_vec.resize(sizeof(uint32_t) * N_SURFACE_HEADER_FIELDS);
 
@@ -876,23 +975,47 @@ void APIDumper::write_segment(SegmentJobUniquePtr in_job_ptr)
 
             flush_func();
 
-            writer_ptr->write(current_surface.u8_vec_ptr->data(),
-                              current_surface.u8_vec_ptr->size() );
+            compress_func(current_surface.u8_vec_ptr->data(),
+                          current_surface.u8_vec_ptr->size() );
         }
 
         /* Ends the frame of the segment. */
-        writer_ptr->finish();
+        {
+            const Capture::APIDumperDLL::Stopwatch stopwatch;
 
-        ::fflush(file_handle);
+            writer_ptr->finish();
+
+            n_microseconds_compressing += stopwatch.get_n_elapsed_microseconds();
+        }
+
+        {
+            const Capture::APIDumperDLL::Stopwatch stopwatch;
+
+            ::fflush(file_handle);
+
+            n_microseconds_flushing = stopwatch.get_n_elapsed_microseconds();
+        }
+
+        result.n_api_calls  = n_api_calls;
+        result.n_file_bytes = get_n_file_bytes(file_handle) - n_file_bytes_before;
     }
 
     if (file_handle != nullptr)
     {
-        if (in_job_ptr->should_close_file)
+        if (in_job.should_close_file)
         {
             ::fclose(file_handle);
         }
     }
+
+    result.n_microseconds_compressing = n_microseconds_compressing;
+    result.n_microseconds_flushing    = n_microseconds_flushing;
+    result.n_microseconds_total       = total_stopwatch.get_n_elapsed_microseconds();
+    result.n_microseconds_serializing = (result.n_microseconds_total > n_microseconds_compressing + n_microseconds_flushing) ? result.n_microseconds_total - n_microseconds_compressing - n_microseconds_flushing
+                                                                                                                             : 0;
+    result.segment_index              = in_segment_index;
+
+    return result;
 }
 
 void APIDumper::write_workload()
