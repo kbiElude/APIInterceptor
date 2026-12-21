@@ -87,7 +87,7 @@
 <h2 id="support">Tests and third-party code</h2>
 
 <h3>APIInterceptorTests</h3>
-<p><em>Program.</em> The tests, with googletest, of every library above. The helpers shared with a project which builds on this one (the path of the program that runs the tests, the names of sessions) are <code>Tests::Fixtures</code>, a library of their own, <code>APIInterceptorTestSupport</code>. See <a href="building.html#tests">Building</a>.</p>
+<p><em>Program.</em> The tests, with googletest, of every library above. They include a check of the sources of the hooks: each entrypoint must report to the callbacks under one function id, the id of the function its file is named after. The helpers shared with a project which builds on this one (the path of the program that runs the tests, the names of sessions) are <code>Tests::Fixtures</code>, a library of their own, <code>APIInterceptorTestSupport</code>. See <a href="building.html#tests">Building</a>.</p>
 
 <h3>deps</h3>
 <p>Detours (built by <code>Detours_AI</code>) for hooking and injection; Dear ImGui for the window of the player; Zstd for the compression of workloads; googletest; and the Khronos headers of OpenGL.</p>

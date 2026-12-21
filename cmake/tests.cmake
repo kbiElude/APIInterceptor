@@ -44,6 +44,8 @@ if (APIINTERCEPTOR_BUILD_TESTS)
                                        "${APIInterceptor_SOURCE_DIR}/src/interception/hooks/OpenGL/utils.cpp"
                                        "${APIInterceptor_SOURCE_DIR}/src/interception/hooks/WGL/utils.cpp")
 
+    target_compile_definitions(APIInterceptorTests PRIVATE APIINTERCEPTOR_SRC_DIR="${APIInterceptor_SOURCE_DIR}/src")
+
     target_include_directories(APIInterceptorTests PRIVATE "${APIInterceptor_SOURCE_DIR}/src"
                                                            "${APIInterceptor_SOURCE_DIR}/src/replay/replay_engine_dll")
     target_link_libraries(APIInterceptorTests gtest_main APIInterceptorTestSupport APIDumpLoader HooksCommon ReplayEngineCore ReplayEngineDLL D3D7Utils D3D8Utils InjectionLauncher)

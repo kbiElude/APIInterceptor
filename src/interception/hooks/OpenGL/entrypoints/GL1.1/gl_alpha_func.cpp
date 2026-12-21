@@ -49,8 +49,8 @@ void AI_APIENTRY Interception::Hooks::OpenGL::aiAlphaFunc(GLenum   func,
 
     if (should_pass_through)
     {
-        reinterpret_cast<PFNGLACCUMPROC>(Interception::Hooks::OpenGL::g_cached_gl_alpha_func)(func,
-                                                                                              ref);
+        reinterpret_cast<PFNGLALPHAFUNCPROC>(Interception::Hooks::OpenGL::g_cached_gl_alpha_func)(func,
+                                                                                                   ref);
     }
 
     if (APIInterceptor::get_post_callback_for_function(APIInterceptor::APIFUNCTION_GL_GLALPHAFUNC,

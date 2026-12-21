@@ -29,7 +29,7 @@ void AI_APIENTRY Interception::Hooks::OpenGL::aiNormal3fv(const GLfloat* v)
         v_chunk_id = APIInterceptor::register_data_chunk(v,
                                                          (v != nullptr) ? 3 * static_cast<uint32_t>(sizeof(GLfloat)) : 0u);
 
-        if (APIInterceptor::get_pre_callback_for_function(APIInterceptor::APIFUNCTION_GL_GLACCUM,
+        if (APIInterceptor::get_pre_callback_for_function(APIInterceptor::APIFUNCTION_GL_GLNORMAL3FV,
                                                          &pre_callback_func_ptr,
                                                          &pre_callback_func_arg) )
         {
@@ -53,7 +53,7 @@ void AI_APIENTRY Interception::Hooks::OpenGL::aiNormal3fv(const GLfloat* v)
         reinterpret_cast<PFNGLNORMAL3FVPROC>(Interception::Hooks::OpenGL::g_cached_gl_normal_3fv)(v);
     }
 
-    if (APIInterceptor::get_post_callback_for_function(APIInterceptor::APIFUNCTION_GL_GLACCUM,
+    if (APIInterceptor::get_post_callback_for_function(APIInterceptor::APIFUNCTION_GL_GLNORMAL3FV,
                                                       &post_callback_func_ptr,
                                                       &post_callback_func_arg) )
     {
@@ -64,7 +64,7 @@ void AI_APIENTRY Interception::Hooks::OpenGL::aiNormal3fv(const GLfloat* v)
             APIInterceptor::APIFunctionArgument::create_data_chunk_id(v_chunk_id)
         };
 
-        post_callback_func_ptr(APIInterceptor::APIFUNCTION_GL_GLACCUM,
+        post_callback_func_ptr(APIInterceptor::APIFUNCTION_GL_GLNORMAL3FV,
                                post_callback_func_arg,
                                static_cast<uint32_t>(sizeof(args) / sizeof(args[0]) ),
                                args,

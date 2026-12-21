@@ -38,7 +38,7 @@ void AI_APIENTRY Interception::Hooks::OpenGL::aiColor4dv(const GLdouble* v)
                 APIInterceptor::APIFunctionArgument::create_data_chunk_id(v_chunk_id),
             };
 
-            pre_callback_func_ptr(APIInterceptor::APIFUNCTION_GL_GLBLENDFUNC,
+            pre_callback_func_ptr(APIInterceptor::APIFUNCTION_GL_GLCOLOR4DV,
                               sizeof(args) / sizeof(args[0]),
                               args,
                               pre_callback_func_arg,

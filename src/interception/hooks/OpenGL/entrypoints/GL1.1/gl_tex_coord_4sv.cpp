@@ -38,7 +38,7 @@ void AI_APIENTRY Interception::Hooks::OpenGL::aiTexCoord4sv(const GLshort* v)
                 APIInterceptor::APIFunctionArgument::create_data_chunk_id(v_chunk_id),
             };
 
-            pre_callback_func_ptr(APIInterceptor::APIFUNCTION_GL_GLBLENDFUNC,
+            pre_callback_func_ptr(APIInterceptor::APIFUNCTION_GL_GLTEXCOORD4SV,
                               sizeof(args) / sizeof(args[0]),
                               args,
                               pre_callback_func_arg,
