@@ -1124,6 +1124,25 @@ namespace APIInterceptor
         APIFUNCTION_USER32_WINDOW_FIRST = APIFUNCTION_USER32_MOVEWINDOW,
         APIFUNCTION_USER32_WINDOW_LAST  = APIFUNCTION_USER32_SETWINDOWPOS,
 
+        /* D3D9: Direct3DCreate9 is a flat export; the rest are COM methods generated from d3d9_methods.inl. Appended after the window placement, so
+         * that the IDs of the dumps made before it stay valid.
+         */
+        APIFUNCTION_D3D9_DIRECT3DCREATE9,
+
+        APIFUNCTION_D3D9_METHODS_BEGIN,
+
+        #define D3D9_METHOD(INTERFACE_TAG, interface_name, METHOD_TAG, method_name, vtable_index, return_type, parameters) \
+            APIFUNCTION_D3D9_##INTERFACE_TAG##_##METHOD_TAG,
+        #include "interception/hooks/D3D9/d3d9_methods.inl"
+        #undef D3D9_METHOD
+
+        APIFUNCTION_D3D9_METHODS_END,
+
+        APIFUNCTION_D3D9_FIRST         = APIFUNCTION_D3D9_DIRECT3DCREATE9,
+        APIFUNCTION_D3D9_LAST          = APIFUNCTION_D3D9_METHODS_END   - 1,
+        APIFUNCTION_D3D9_METHODS_FIRST = APIFUNCTION_D3D9_METHODS_BEGIN + 1,
+        APIFUNCTION_D3D9_METHODS_LAST  = APIFUNCTION_D3D9_METHODS_END   - 1,
+
         /* Always last */
         APIFUNCTION_COUNT,
         APIFUNCTION_UNKNOWN = APIFUNCTION_COUNT

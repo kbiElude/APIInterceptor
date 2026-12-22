@@ -21,6 +21,7 @@
 namespace
 {
     constexpr char   D3D8_UTILS_DIRECTORY[]             = "interception/core/D3D8Utils";
+    constexpr char   D3D9_UTILS_DIRECTORY[]             = "interception/core/D3D9Utils";
     constexpr char   ENTRYPOINTS_DIRECTORY_NAME[]       = "entrypoints";
     constexpr char   FUNCTION_ID_PATTERN[]              = "APIInterceptor::APIFUNCTION_(\\w+)";
     constexpr char   FUNCTION_NAMES_DIRECTORY[]         = "capture/api_dump_names";
@@ -119,13 +120,14 @@ namespace
         return result_set;
     }
 
-    /* Most names are in rows of the table of names; the Direct3D 8 factory is the one function whose name is set by hand. */
+    /* Most names are in rows of the table of names; the names of the Direct3D 8 and 9 factories are set by hand. */
     std::map<std::string, std::string> get_function_name_map()
     {
         const std::filesystem::path source_root(APIINTERCEPTOR_SRC_DIR);
         const std::filesystem::path        directory_array[] =
         {
             source_root / D3D8_UTILS_DIRECTORY,
+            source_root / D3D9_UTILS_DIRECTORY,
             source_root / FUNCTION_NAMES_DIRECTORY
         };
         std::map<std::string, std::string> result_map;

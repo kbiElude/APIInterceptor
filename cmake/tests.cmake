@@ -52,7 +52,7 @@ if (APIINTERCEPTOR_BUILD_TESTS)
 
     target_include_directories(APIInterceptorTests PRIVATE "${APIInterceptor_SOURCE_DIR}/src"
                                                            "${APIInterceptor_SOURCE_DIR}/src/replay/replay_engine_dll")
-    target_link_libraries(APIInterceptorTests gtest_main APIInterceptorTestSupport APIDumpLoader HooksCommon ReplayEngineCore ReplayEngineDLL D3D7Utils D3D8Utils InjectionLauncher)
+    target_link_libraries(APIInterceptorTests gtest_main APIInterceptorTestSupport APIDumpLoader HooksCommon ReplayEngineCore ReplayEngineDLL D3D7Utils D3D8Utils D3D9Utils InjectionLauncher)
 
     # Direct3D 7 is 32-bit: the program which makes every kind of draw is for the captures of it.
     if (CMAKE_SIZEOF_VOID_P EQUAL 4)

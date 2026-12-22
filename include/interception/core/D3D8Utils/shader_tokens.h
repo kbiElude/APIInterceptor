@@ -15,9 +15,6 @@ namespace Interception
     {
         namespace D3D8Utils
         {
-            /* Number of tokens of a vertex or pixel shader (version 1.x), the end token included. */
-            uint32_t get_n_shader_function_tokens(const DWORD* in_function_ptr);
-
             /* Number of tokens of a vertex shader declaration, the end token included. */
             uint32_t get_n_vertex_declaration_tokens(const DWORD* in_declaration_ptr);
         }

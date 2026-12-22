@@ -2,7 +2,7 @@
  *
  * This code is licensed under MIT license (see LICENSE.txt for details)
  *
- * The text of the values which the APIs of Direct3D 7 and 8 have in common: booleans, colors, enums and flags by name from a table,
+ * The text of the values which the APIs of Direct3D 7, 8 and 9 have in common: booleans, colors, enums and flags by name from a table,
  * flexible vertex formats, and the values of render states and of texture stage states.
  */
 #ifndef APIDUMPPRINTER_VALUE_FORMATTER_H
@@ -22,7 +22,7 @@ namespace Capture
             /* What differs in the vertex formats of the APIs. */
             struct FvfStyle
             {
-                const char* reserved_bit_name_ptr;    /* the bit after the normal: PSIZE in Direct3D 8, RESERVED1 in Direct3D 7 */
+                const char* reserved_bit_name_ptr;    /* the bit after the normal: PSIZE in Direct3D 8 and 9, RESERVED1 in Direct3D 7 */
                 bool        has_shader_handles;       /* a value with the highest bit set is a vertex shader handle (Direct3D 8) */
             };
 
@@ -46,6 +46,7 @@ namespace Capture
 
         private:
             static const uint32_t FVF_DIFFUSE;
+            static const uint32_t FVF_LAST_BETA_D3DCOLOR;
             static const uint32_t FVF_LAST_BETA_UBYTE4;
             static const uint32_t FVF_NORMAL;
             static const uint32_t FVF_POSITION_MASK;

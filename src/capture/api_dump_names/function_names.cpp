@@ -8,6 +8,7 @@
 #include "function_names_by_group.h"
 #include "interception/core/D3D7Utils/methods.h"
 #include "interception/core/D3D8Utils/methods.h"
+#include "interception/core/D3D9Utils/methods.h"
 
 const char* Capture::APIDumpNames::get_function_name(const APIInterceptor::APIFunction& in_function)
 {
@@ -25,6 +26,13 @@ const char* Capture::APIDumpNames::get_function_name(const APIInterceptor::APIFu
         case Capture::APIDumpLoader::APIGroup::D3D8:
         {
             result_ptr = Interception::Core::D3D8Utils::get_function_name_ptr(in_function);
+
+            break;
+        }
+
+        case Capture::APIDumpLoader::APIGroup::D3D9:
+        {
+            result_ptr = Interception::Core::D3D9Utils::get_function_name_ptr(in_function);
 
             break;
         }

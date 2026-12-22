@@ -47,12 +47,17 @@ namespace Interception
                                                                                 vtable_index);
                 }
 
-                /* See VTableRegistry::repair_vtable(). */
+                /* See VTableRegistry::repair_vtable(). Release() may have destroyed the object, and the vtable with it. */
                 template<typename Self, typename... Rest>
                 static void repair_after_call(const Self& in_self,
                                               const Rest&...)
                 {
-                    VTableRegistry::get_ptr()->repair_vtable(in_self);
+                    constexpr uint32_t RELEASE_VTABLE_INDEX = 2; /* of IUnknown */
+
+                    if (vtable_index != RELEASE_VTABLE_INDEX)
+                    {
+                        VTableRegistry::get_ptr()->repair_vtable(in_self);
+                    }
                 }
             };
         }

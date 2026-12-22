@@ -13,7 +13,9 @@ void Interception::Core::D3DUtils::get_surface_region_layout(const Interception:
     constexpr uint32_t BLOCK_N_PIXELS_PER_SIDE = 4; /* compressed formats are made of 4x4 blocks */
     constexpr uint32_t DXT1_BLOCK_N_BYTES      = 8;
     constexpr uint32_t DXT2_TO_5_BLOCK_N_BYTES = 16;
+    constexpr uint32_t PIXEL_N_BYTES_128BIT    = 16;
     constexpr uint32_t PIXEL_N_BYTES_24BIT     = 3;
+    constexpr uint32_t PIXEL_N_BYTES_64BIT     = 8;
 
     uint32_t n_block_bytes = 0;
     uint32_t n_pixel_bytes = 0;
@@ -55,11 +57,16 @@ void Interception::Core::D3DUtils::get_surface_region_layout(const Interception:
         case Interception::Hooks::Common::D3DFMT_A8L8:
         case Interception::Hooks::Common::D3DFMT_A8P8:
         case Interception::Hooks::Common::D3DFMT_A8R3G3B2:
+        case Interception::Hooks::Common::D3DFMT_CxV8U8:
         case Interception::Hooks::Common::D3DFMT_D15S1:
         case Interception::Hooks::Common::D3DFMT_D16:
         case Interception::Hooks::Common::D3DFMT_D16_LOCKABLE:
+        case Interception::Hooks::Common::D3DFMT_G8R8_G8B8:
+        case Interception::Hooks::Common::D3DFMT_L16:
         case Interception::Hooks::Common::D3DFMT_L6V5U5:
+        case Interception::Hooks::Common::D3DFMT_R16F:
         case Interception::Hooks::Common::D3DFMT_R5G6B5:
+        case Interception::Hooks::Common::D3DFMT_R8G8_B8G8:
         case Interception::Hooks::Common::D3DFMT_UYVY:
         case Interception::Hooks::Common::D3DFMT_V8U8:
         case Interception::Hooks::Common::D3DFMT_X1R5G5B5:
@@ -67,6 +74,23 @@ void Interception::Core::D3DUtils::get_surface_region_layout(const Interception:
         case Interception::Hooks::Common::D3DFMT_YUY2:
         {
             n_pixel_bytes = sizeof(uint16_t);
+
+            break;
+        }
+
+        case Interception::Hooks::Common::D3DFMT_A16B16G16R16:
+        case Interception::Hooks::Common::D3DFMT_A16B16G16R16F:
+        case Interception::Hooks::Common::D3DFMT_G32R32F:
+        case Interception::Hooks::Common::D3DFMT_Q16W16V16U16:
+        {
+            n_pixel_bytes = PIXEL_N_BYTES_64BIT;
+
+            break;
+        }
+
+        case Interception::Hooks::Common::D3DFMT_A32B32G32R32F:
+        {
+            n_pixel_bytes = PIXEL_N_BYTES_128BIT;
 
             break;
         }

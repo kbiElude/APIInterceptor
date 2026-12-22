@@ -420,15 +420,7 @@ namespace Interception
                 UNKNOWN = COUNT
             };
 
-            struct MethodInfo
-            {
-                const char*                 full_name_ptr;      /* e.g. IDirect3DDevice7::BeginScene */
-                APIInterceptor::APIFunction function;
-                const char*                 interface_name_ptr; /* e.g. IDirect3DDevice7             */
-                Interface                   interface_type;
-                const char*                 method_name_ptr;    /* e.g. BeginScene                   */
-                uint32_t                    vtable_index;
-            };
+            typedef Interception::Hooks::Common::MethodInfo<Interface> MethodInfo;
 
             /* Meaning of an API call argument; tells the printer how to decode it. */
             enum class ValueKind : uint32_t
@@ -489,22 +481,9 @@ namespace Interception
                 WAIT_FOR_VERTICAL_BLANK_FLAGS
             };
 
-            /* Describes an argument or a returned value of a D3D7 method. Follows ValueKind, which it depends on. */
-            struct ArgumentInfo
-            {
-                ValueKind   kind;
-                const char* object_type_name_ptr; /* e.g. "Surface"; set for ValueKind::OBJECT and ::OBJECT_OUT only */
-            };
-
-            /* DWORD argument which holds flags or a color, or whose meaning depends on another argument; or an extra argument which a
-             * hook adds.
-             */
-            struct ArgumentOverride
-            {
-                APIInterceptor::APIFunction function;
-                ValueKind                   kind;
-                uint32_t                    n_argument;
-            };
+            /* The descriptions of the arguments. Follow ValueKind, which they depend on. */
+            typedef Interception::Hooks::Common::ArgumentInfo<ValueKind>     ArgumentInfo;
+            typedef Interception::Hooks::Common::ArgumentOverride<ValueKind> ArgumentOverride;
 
             /* Accessors of the description of a method's signature. */
             typedef Interception::Core::Common::SignatureEntry<ArgumentInfo> SignatureEntry;

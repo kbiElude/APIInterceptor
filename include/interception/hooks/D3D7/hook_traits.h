@@ -8,10 +8,11 @@
 #define D3D7_HOOK_TRAITS_H
 
 #include "common/frame_boundary.h"
-#include "interception/hooks/D3D7/argument_capture.h"
-#include "interception/hooks/D3D7/surface_caps.h"
+#include "interception/core/D3D7Utils/types.h"
+#include "interception/hooks/common/com_hook_traits.h"
 #include "interception/hooks/D3D7/hook_policy.h"
-#include "interception/hooks/D3D7/object_patcher.h"
+#include "interception/hooks/D3D7/hook_table.h"
+#include "interception/hooks/D3D7/surface_caps.h"
 
 namespace Interception
 {
@@ -19,17 +20,8 @@ namespace Interception
     {
         namespace D3D7
         {
-            struct HookTraits
+            struct HookTraits : public Interception::Hooks::Common::ComHookTraits<Interception::Core::D3D7Utils::TypeTraits, HookPolicy, &get_hook_table_ptr>
             {
-                template<typename T>
-                using ArgumentCapture = Interception::Hooks::D3D7::ArgumentCapture<T>;
-
-                template<APIInterceptor::APIFunction function>
-                using HookPolicy = Interception::Hooks::D3D7::HookPolicy<function>;
-
-                template<typename T>
-                using ObjectPatcher = Interception::Hooks::D3D7::ObjectPatcher<T>;
-
                 /* Direct3D 7 puts its own functions back into the slots of its draw calls when the first draw is made. */
                 static constexpr bool repairs_vtables = true;
 

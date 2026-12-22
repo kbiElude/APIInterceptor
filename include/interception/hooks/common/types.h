@@ -31,6 +31,92 @@ namespace Interception
                 SCALAR_OUT      /* Pointer to an integer, written by the call                                */
             };
 
+            /* Describes an argument or a returned value of a method. ValueKind is the enum of the meanings of the values of the API. */
+            template<typename ValueKind>
+            struct ArgumentInfo
+            {
+                ValueKind   kind;
+                const char* object_type_name_ptr; /* e.g. "Texture"; set for ValueKind::OBJECT and ::OBJECT_OUT only */
+            };
+
+            /* DWORD argument which holds flags or a color, or whose meaning depends on another argument; or an extra argument which a
+             * hook adds.
+             */
+            template<typename ValueKind>
+            struct ArgumentOverride
+            {
+                APIInterceptor::APIFunction function;
+                ValueKind                   kind;
+                uint32_t                    n_argument;
+            };
+
+            /* Meaning of an argument of Direct3D 8 or 9. Some are of one version only. */
+            enum class D3DValueKind : uint32_t
+            {
+                ADAPTER_IDENTIFIER,
+                BACK_BUFFER_TYPE,
+                BASIS_TYPE,
+                BOOLEAN,
+                BOX,
+                CAPS,
+                CLEAR_FLAGS,
+                CLIP_STATUS,
+                COLOR,
+                CREATE_FLAGS,
+                CREATION_PARAMETERS,
+                CUBE_MAP_FACE,
+                DEVICE_TYPE,
+                DISPLAY_MODE,
+                FLOAT_ARRAY,
+                FORMAT,
+                FVF_FLAGS,
+                GAMMA_RAMP,
+                GUID,
+                HRESULT,
+                INDEX_BUFFER_DESC,
+                INT_ARRAY,
+                LIGHT,
+                LIGHT_TYPE,
+                LOCKED_BOX,
+                LOCKED_RECT,
+                LOCK_FLAGS,
+                MATERIAL,
+                MATRIX,
+                MULTI_SAMPLE_TYPE,
+                OBJECT,
+                OBJECT_OUT,
+                ORDER_TYPE,
+                PLAIN,
+                POINT_ARRAY,
+                POOL,
+                PRESENT_PARAMETERS,
+                PRIMITIVE_TYPE,
+                QUERY_TYPE,
+                RASTER_STATUS,
+                RECT,
+                RECT_ARRAY,
+                RECT_PATCH_INFO,
+                RENDER_STATE_TYPE,
+                RENDER_STATE_VALUE,
+                RESOURCE_TYPE,
+                SAMPLER_STATE_TYPE,
+                SAMPLER_STATE_VALUE,
+                SHADER_FUNCTION,
+                STATE_BLOCK_TYPE,
+                SURFACE_DESC,
+                SWAP_EFFECT,
+                TEXTURE_FILTER_TYPE,
+                TEXTURE_STAGE_STATE_TYPE,
+                TEXTURE_STAGE_STATE_VALUE,
+                TRANSFORM_STATE_TYPE,
+                TRI_PATCH_INFO,
+                USAGE_FLAGS,
+                VERTEX_BUFFER_DESC,
+                VERTEX_ELEMENT_ARRAY,
+                VIEWPORT,
+                VOLUME_DESC
+            };
+
             /* A vtable slot to hook. */
             struct HookEntry
             {
@@ -44,6 +130,18 @@ namespace Interception
                 const uint8_t* data_ptr;
                 uint32_t       flags;
                 uint32_t       n_bytes;
+            };
+
+            /* A method of an interface. Interface is the enum of the interfaces of the API. */
+            template<typename Interface>
+            struct MethodInfo
+            {
+                const char*                 full_name_ptr;      /* e.g. IDirect3DDevice8::Present */
+                APIInterceptor::APIFunction function;
+                const char*                 interface_name_ptr; /* e.g. IDirect3DDevice8          */
+                Interface                   interface_type;
+                const char*                 method_name_ptr;    /* e.g. Present                   */
+                uint32_t                    vtable_index;
             };
 
             /* The pointed-to type of a pointer argument, without cv-qualifiers. */

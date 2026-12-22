@@ -2,29 +2,38 @@
  *
  * This code is licensed under MIT license (see LICENSE.txt for details)
  *
- * Reads back the contents of a D3D8 device's back buffer.
+ * Reads back the contents of the back buffer of a Direct3D 8 device.
  */
 #if !defined(APIDUMPERDLL_D3D8_SWAPCHAIN_READER_H)
 #define APIDUMPERDLL_D3D8_SWAPCHAIN_READER_H
 
-#include <array>
-#include <stdint.h>
-#include <vector>
+#include "d3d_swapchain_reader.h"
+#include "interception/hooks/D3D8/types.h"
 
 namespace Capture
 {
     namespace APIDumperDLL
     {
-        class D3D8SwapchainReader
+        struct D3D8SwapchainReaderTraits
         {
-        public:
-            /* Stores the back buffer as RGBA8, bottom row first (like glReadPixels does). Returns false if the back buffer
-             * cannot be read, or has a format which is not supported (A8R8G8B8, X8R8G8B8, R5G6B5, X1R5G5B5, A1R5G5B5).
-             */
-            static bool read(void*                    in_device_ptr,
-                             std::array<uint32_t, 2>* out_extents_u32vec2_ptr,
-                             std::vector<uint8_t>*    out_rgba_u8_vec_ptr);
+            typedef Interception::Hooks::D3D8::IDirect3DDevice8  Device;
+            typedef Interception::Hooks::D3D8::IDirect3DSurface8 Surface;
+            typedef Interception::Hooks::D3D8::D3DSURFACE_DESC   SurfaceDescription;
+
+            static constexpr uint32_t GET_DESC_VTABLE_INDEX    = Interception::Hooks::D3D8::VTABLE_INDEX_IDIRECT3DSURFACE8_GETDESC;
+            static constexpr uint32_t LOCK_RECT_VTABLE_INDEX   = Interception::Hooks::D3D8::VTABLE_INDEX_IDIRECT3DSURFACE8_LOCKRECT;
+            static constexpr uint32_t UNLOCK_RECT_VTABLE_INDEX = Interception::Hooks::D3D8::VTABLE_INDEX_IDIRECT3DSURFACE8_UNLOCKRECT;
+
+            /* The surface is made even if the copy fails: the caller releases it if it is not null. */
+            static HRESULT copy_to_system_memory(Device*                   in_device_ptr,
+                                                 Surface*                  in_back_buffer_ptr,
+                                                 const SurfaceDescription& in_description,
+                                                 Surface**                 out_surface_ptr_ptr);
+            static HRESULT get_back_buffer      (Device*                   in_device_ptr,
+                                                 Surface**                 out_surface_ptr_ptr);
         };
+
+        typedef D3DSwapchainReader<D3D8SwapchainReaderTraits> D3D8SwapchainReader;
     }
 }
 

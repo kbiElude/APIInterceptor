@@ -15,6 +15,7 @@
 #include "chunk_reader.h"
 #include "common/api_function_argument.h"
 #include "common/macros.h"
+#include "d3d_names.h"
 #include "i_api_decoder.h"
 #include "interception/hooks/common/d3d_types.h"
 #include "types.h"
@@ -50,14 +51,31 @@ namespace Capture
                                           const Capture::APIDumpLoader::Workload&      in_workload)                   override;
 
         protected:
-            static std::string format_enum               (const ValueKind& in_kind,
-                                                          const uint32_t&  in_value);
-            static std::string format_flags              (const ValueKind& in_kind,
-                                                          const uint32_t&  in_value);
-            static std::string format_resource_properties(const uint32_t&  in_format,
-                                                          const uint32_t&  in_type,
-                                                          const uint32_t&  in_usage,
-                                                          const uint32_t&  in_pool);
+            /* AdapterIdentifier is the structure of the version; in_text_after_description is what follows the description in it, e.g. the name of the device. */
+            template<typename AdapterIdentifier>
+            static std::string format_adapter_identifier (const AdapterIdentifier&                    in_value,
+                                                          const std::string&                          in_text_after_description);
+
+            /* The part of the capabilities which is the same in the two versions, without the closing brace. */
+            static std::string format_common_caps        (const Interception::Hooks::Common::D3DCAPS& in_value);
+            static std::string format_enum               (const ValueKind&                            in_kind,
+                                                          const uint32_t&                             in_value);
+            static std::string format_flags              (const ValueKind&                            in_kind,
+                                                          const uint32_t&                             in_value);
+
+            /* A name in a field of a structure, in quotes. It ends at the NUL, or at the end of the field. */
+            static std::string format_name_field         (const char*                                 in_name_ptr,
+                                                          const size_t&                               in_field_n_bytes);
+
+            /* Returns false if the chunk has an unexpected size. */
+            static bool        format_present_parameters (const std::vector<uint8_t>&                 in_chunk_u8_vec,
+                                                          const bool&                                 in_has_multi_sample_quality,
+                                                          const char*                                 in_interval_field_name_ptr,
+                                                          std::string*                                out_text_ptr);
+            static std::string format_resource_properties(const uint32_t&                             in_format,
+                                                          const uint32_t&                             in_type,
+                                                          const uint32_t&                             in_usage,
+                                                          const uint32_t&                             in_pool);
 
         private:
             /* Formats the structures that are not the same in the two versions. Returns false if the structure is none of them, or if the
@@ -79,7 +97,6 @@ namespace Capture
             static std::string format_color_value(const Interception::Hooks::Common::D3DCOLORVALUE& in_value);
             static std::string format_fvf        (const uint32_t&                                   in_value);
             static std::string format_hresult    (const int32_t&                                    in_value);
-
 
             Capture::APIDumpLoader::ObjectNamer m_object_namer;
         };
@@ -104,6 +121,31 @@ void Capture::APIDumpPrinter::D3DDecoder<Traits>::forget_released_objects(const 
 }
 
 template<typename Traits>
+template<typename AdapterIdentifier>
+std::string Capture::APIDumpPrinter::D3DDecoder<Traits>::format_adapter_identifier(const AdapterIdentifier& in_value,
+                                                                                   const std::string&       in_text_after_description)
+{
+    const std::string  description = format_name_field(in_value.Description,
+                                                       sizeof(in_value.Description) );
+    const std::string  driver_name = format_name_field(in_value.Driver,
+                                                       sizeof(in_value.Driver) );
+    std::ostringstream stream;
+
+    stream << "{Driver=" << driver_name
+           << " Description=" << description
+           << in_text_after_description
+           << " DriverVersion=" << HIWORD(in_value.DriverVersion.HighPart) << "." << LOWORD(in_value.DriverVersion.HighPart)
+                                << "." << HIWORD(in_value.DriverVersion.LowPart) << "." << LOWORD(in_value.DriverVersion.LowPart)
+           << " VendorId=" << ValueFormatter::format_hex(in_value.VendorId)
+           << " DeviceId=" << ValueFormatter::format_hex(in_value.DeviceId)
+           << " SubSysId=" << ValueFormatter::format_hex(in_value.SubSysId)
+           << " Revision=" << in_value.Revision
+           << " WHQLLevel=" << in_value.WHQLLevel << "}";
+
+    return stream.str();
+}
+
+template<typename Traits>
 std::string Capture::APIDumpPrinter::D3DDecoder<Traits>::format_color_value(const Interception::Hooks::Common::D3DCOLORVALUE& in_value)
 {
     std::ostringstream stream;
@@ -114,8 +156,70 @@ std::string Capture::APIDumpPrinter::D3DDecoder<Traits>::format_color_value(cons
 }
 
 template<typename Traits>
+std::string Capture::APIDumpPrinter::D3DDecoder<Traits>::format_common_caps(const Interception::Hooks::Common::D3DCAPS& in_value)
+{
+    std::ostringstream stream;
+
+    stream << "{DeviceType=" << format_enum(ValueKind::DEVICE_TYPE,
+                                           static_cast<uint32_t>(in_value.DeviceType) )
+           << " AdapterOrdinal=" << in_value.AdapterOrdinal
+           << " Caps=" << ValueFormatter::format_hex(in_value.Caps)
+           << " Caps2=" << ValueFormatter::format_hex(in_value.Caps2)
+           << " Caps3=" << ValueFormatter::format_hex(in_value.Caps3)
+           << " PresentationIntervals=" << ValueFormatter::format_hex(in_value.PresentationIntervals)
+           << " CursorCaps=" << ValueFormatter::format_hex(in_value.CursorCaps)
+           << " DevCaps=" << ValueFormatter::format_hex(in_value.DevCaps)
+           << " PrimitiveMiscCaps=" << ValueFormatter::format_hex(in_value.PrimitiveMiscCaps)
+           << " RasterCaps=" << ValueFormatter::format_hex(in_value.RasterCaps)
+           << " ZCmpCaps=" << ValueFormatter::format_hex(in_value.ZCmpCaps)
+           << " SrcBlendCaps=" << ValueFormatter::format_hex(in_value.SrcBlendCaps)
+           << " DestBlendCaps=" << ValueFormatter::format_hex(in_value.DestBlendCaps)
+           << " AlphaCmpCaps=" << ValueFormatter::format_hex(in_value.AlphaCmpCaps)
+           << " ShadeCaps=" << ValueFormatter::format_hex(in_value.ShadeCaps)
+           << " TextureCaps=" << ValueFormatter::format_hex(in_value.TextureCaps)
+           << " TextureFilterCaps=" << ValueFormatter::format_hex(in_value.TextureFilterCaps)
+           << " CubeTextureFilterCaps=" << ValueFormatter::format_hex(in_value.CubeTextureFilterCaps)
+           << " VolumeTextureFilterCaps=" << ValueFormatter::format_hex(in_value.VolumeTextureFilterCaps)
+           << " TextureAddressCaps=" << ValueFormatter::format_hex(in_value.TextureAddressCaps)
+           << " VolumeTextureAddressCaps=" << ValueFormatter::format_hex(in_value.VolumeTextureAddressCaps)
+           << " LineCaps=" << ValueFormatter::format_hex(in_value.LineCaps)
+           << " MaxTextureWidth=" << in_value.MaxTextureWidth
+           << " MaxTextureHeight=" << in_value.MaxTextureHeight
+           << " MaxVolumeExtent=" << in_value.MaxVolumeExtent
+           << " MaxTextureRepeat=" << in_value.MaxTextureRepeat
+           << " MaxTextureAspectRatio=" << in_value.MaxTextureAspectRatio
+           << " MaxAnisotropy=" << in_value.MaxAnisotropy
+           << " MaxVertexW=" << in_value.MaxVertexW
+           << " GuardBandLeft=" << in_value.GuardBandLeft
+           << " GuardBandTop=" << in_value.GuardBandTop
+           << " GuardBandRight=" << in_value.GuardBandRight
+           << " GuardBandBottom=" << in_value.GuardBandBottom
+           << " ExtentsAdjust=" << in_value.ExtentsAdjust
+           << " StencilCaps=" << ValueFormatter::format_hex(in_value.StencilCaps)
+           << " FVFCaps=" << ValueFormatter::format_hex(in_value.FVFCaps)
+           << " TextureOpCaps=" << ValueFormatter::format_hex(in_value.TextureOpCaps)
+           << " MaxTextureBlendStages=" << in_value.MaxTextureBlendStages
+           << " MaxSimultaneousTextures=" << in_value.MaxSimultaneousTextures
+           << " VertexProcessingCaps=" << ValueFormatter::format_hex(in_value.VertexProcessingCaps)
+           << " MaxActiveLights=" << in_value.MaxActiveLights
+           << " MaxUserClipPlanes=" << in_value.MaxUserClipPlanes
+           << " MaxVertexBlendMatrices=" << in_value.MaxVertexBlendMatrices
+           << " MaxVertexBlendMatrixIndex=" << in_value.MaxVertexBlendMatrixIndex
+           << " MaxPointSize=" << in_value.MaxPointSize
+           << " MaxPrimitiveCount=" << in_value.MaxPrimitiveCount
+           << " MaxVertexIndex=" << in_value.MaxVertexIndex
+           << " MaxStreams=" << in_value.MaxStreams
+           << " MaxStreamStride=" << in_value.MaxStreamStride
+           << " VertexShaderVersion=" << ValueFormatter::format_hex(in_value.VertexShaderVersion)
+           << " MaxVertexShaderConst=" << in_value.MaxVertexShaderConst
+           << " PixelShaderVersion=" << ValueFormatter::format_hex(in_value.PixelShaderVersion);
+
+    return stream.str();
+}
+
+template<typename Traits>
 std::string Capture::APIDumpPrinter::D3DDecoder<Traits>::format_enum(const ValueKind& in_kind,
-                                                                     const uint32_t&                             in_value)
+                                                                     const uint32_t&  in_value)
 {
     const ValueNameEntry* table_ptr = nullptr;
     uint32_t              n_entries = 0;
@@ -131,14 +235,14 @@ std::string Capture::APIDumpPrinter::D3DDecoder<Traits>::format_enum(const Value
 
 template<typename Traits>
 std::string Capture::APIDumpPrinter::D3DDecoder<Traits>::format_flags(const ValueKind& in_kind,
-                                                                      const uint32_t&                             in_value)
+                                                                      const uint32_t&  in_value)
 {
     const FlagNameEntry* table_ptr = nullptr;
     uint32_t             n_entries = 0;
 
-    Traits::get_flag_name_table(in_kind,
-                               &table_ptr,
-                               &n_entries);
+    D3DNames::get_flag_name_table(in_kind,
+                                 &table_ptr,
+                                 &n_entries);
 
     return ValueFormatter::format_flags(table_ptr,
                                         n_entries,
@@ -196,6 +300,86 @@ std::string Capture::APIDumpPrinter::D3DDecoder<Traits>::format_hresult(const in
 }
 
 template<typename Traits>
+std::string Capture::APIDumpPrinter::D3DDecoder<Traits>::format_name_field(const char*   in_name_ptr,
+                                                                           const size_t& in_field_n_bytes)
+{
+    const size_t      n_characters = ::strnlen(in_name_ptr,
+                                               in_field_n_bytes);
+    const std::string name(in_name_ptr,
+                           n_characters);
+
+    return "\"" + name + "\"";
+}
+
+template<typename Traits>
+bool Capture::APIDumpPrinter::D3DDecoder<Traits>::format_present_parameters(const std::vector<uint8_t>& in_chunk_u8_vec,
+                                                                            const bool&                 in_has_multi_sample_quality,
+                                                                            const char*                 in_interval_field_name_ptr,
+                                                                            std::string*                out_text_ptr)
+{
+    /* The fields before hDeviceWindow, and those after it. The window is as wide as a pointer of the dumped process, and aligned to its size. */
+    constexpr size_t N_HEAD_FIELDS          = 6; /* BackBufferWidth to SwapEffect, without MultiSampleQuality */
+    constexpr size_t N_TAIL_FIELDS          = 6; /* Windowed to the presentation interval */
+    constexpr size_t SWAP_EFFECT_INDEX      = 5; /* without MultiSampleQuality, which is before it */
+    constexpr size_t TAIL_N_BYTES           = N_TAIL_FIELDS * sizeof(uint32_t);
+    constexpr size_t WINDOW_N_BYTES_ARRAY[] = {sizeof(uint32_t), sizeof(uint64_t)};
+
+    const size_t       n_quality_fields = (in_has_multi_sample_quality) ? 1
+                                                                        : 0;
+    const size_t       head_n_bytes     = (N_HEAD_FIELDS + n_quality_fields) * sizeof(uint32_t);
+    const ChunkReader  reader(in_chunk_u8_vec);
+    bool               result           = false;
+    std::ostringstream stream;
+    size_t             tail_offset      = 0;
+
+    for (const size_t& window_n_bytes : WINDOW_N_BYTES_ARRAY)
+    {
+        const size_t window_offset = (head_n_bytes + window_n_bytes - 1) / window_n_bytes * window_n_bytes;
+
+        if (in_chunk_u8_vec.size() == window_offset + window_n_bytes + TAIL_N_BYTES)
+        {
+            result      = true;
+            tail_offset = window_offset + window_n_bytes;
+        }
+    }
+
+    if (result)
+    {
+        const uint32_t auto_depth_stencil_format = reader.read_u32(tail_offset + 2 * sizeof(uint32_t) );
+        const uint32_t back_buffer_format        = reader.read_u32(2 * sizeof(uint32_t) );
+        const uint32_t multi_sample_type         = reader.read_u32(4 * sizeof(uint32_t) );
+        const uint32_t swap_effect               = reader.read_u32((SWAP_EFFECT_INDEX + n_quality_fields) * sizeof(uint32_t) );
+
+        stream << "{BackBufferWidth=" << reader.read_u32(0 * sizeof(uint32_t) )
+               << " BackBufferHeight=" << reader.read_u32(1 * sizeof(uint32_t) )
+               << " BackBufferFormat=" << format_enum(ValueKind::FORMAT,
+                                                      back_buffer_format)
+               << " BackBufferCount=" << reader.read_u32(3 * sizeof(uint32_t) )
+               << " MultiSampleType=" << format_enum(ValueKind::MULTI_SAMPLE_TYPE,
+                                                     multi_sample_type);
+
+        if (in_has_multi_sample_quality)
+        {
+            stream << " MultiSampleQuality=" << reader.read_u32(5 * sizeof(uint32_t) );
+        }
+
+        stream << " SwapEffect=" << format_enum(ValueKind::SWAP_EFFECT,
+                                                swap_effect)
+               << " Windowed=" << ValueFormatter::format_boolean(static_cast<int32_t>(reader.read_u32(tail_offset + 0 * sizeof(uint32_t) ) ) )
+               << " EnableAutoDepthStencil=" << ValueFormatter::format_boolean(static_cast<int32_t>(reader.read_u32(tail_offset + 1 * sizeof(uint32_t) ) ) )
+               << " AutoDepthStencilFormat=" << format_enum(ValueKind::FORMAT,
+                                                            auto_depth_stencil_format)
+               << " Flags=" << ValueFormatter::format_hex(reader.read_u32(tail_offset + 3 * sizeof(uint32_t) ) )
+               << " FullScreen_RefreshRateInHz=" << reader.read_u32(tail_offset + 4 * sizeof(uint32_t) )
+               << " " << in_interval_field_name_ptr << "=" << ValueFormatter::format_hex(reader.read_u32(tail_offset + 5 * sizeof(uint32_t) ) ) << "}";
+
+        *out_text_ptr = stream.str();
+    }
+
+    return result;
+}
+
+template<typename Traits>
 std::string Capture::APIDumpPrinter::D3DDecoder<Traits>::format_resource_properties(const uint32_t& in_format,
                                                                                     const uint32_t& in_type,
                                                                                     const uint32_t& in_usage,
@@ -231,7 +415,8 @@ bool Capture::APIDumpPrinter::D3DDecoder<Traits>::format_struct(const ValueKind&
     constexpr size_t LOCKED_BOX_N_BYTES_64            = LOCKED_BOX_BITS_OFFSET + POINTER_N_BYTES_64;
     constexpr size_t LOCKED_RECT_N_BYTES_32           = sizeof(uint32_t) + POINTER_N_BYTES_32;
     constexpr size_t LOCKED_RECT_N_BYTES_64           = 2 * POINTER_N_BYTES_64; /* Pitch, padded to pointer alignment; pBits */
-    constexpr size_t MAX_N_DISPLAYED_ITEMS            = 8;                      /* of a printed array */
+    constexpr size_t MAX_N_DISPLAYED_FLOATS           = 64;                     /* 16 registers of a shader */
+    constexpr size_t MAX_N_DISPLAYED_ITEMS            = 8;                      /* of another printed array */
 
     const ChunkReader  reader(in_chunk_u8_vec);
     std::ostringstream stream;
@@ -317,7 +502,7 @@ bool Capture::APIDumpPrinter::D3DDecoder<Traits>::format_struct(const ValueKind&
                 stream << "[";
 
                 for (size_t n_float = 0;
-                            n_float < n_floats && n_float < MAX_N_DISPLAYED_ITEMS;
+                            n_float < n_floats && n_float < MAX_N_DISPLAYED_FLOATS;
                           ++n_float)
                 {
                     float value;
@@ -329,7 +514,7 @@ bool Capture::APIDumpPrinter::D3DDecoder<Traits>::format_struct(const ValueKind&
                     stream << ((n_float == 0) ? "" : " ") << value;
                 }
 
-                stream << ((n_floats > MAX_N_DISPLAYED_ITEMS) ? " ..." : "") << "]";
+                stream << ((n_floats > MAX_N_DISPLAYED_FLOATS) ? " ..." : "") << "]";
 
                 result = true;
             }
@@ -738,10 +923,13 @@ bool Capture::APIDumpPrinter::D3DDecoder<Traits>::print_argument(FILE*          
         case ValueKind::MULTI_SAMPLE_TYPE:
         case ValueKind::POOL:
         case ValueKind::PRIMITIVE_TYPE:
+        case ValueKind::QUERY_TYPE:
         case ValueKind::RENDER_STATE_TYPE:
         case ValueKind::RESOURCE_TYPE:
+        case ValueKind::SAMPLER_STATE_TYPE:
         case ValueKind::STATE_BLOCK_TYPE:
         case ValueKind::SWAP_EFFECT:
+        case ValueKind::TEXTURE_FILTER_TYPE:
         case ValueKind::TEXTURE_STAGE_STATE_TYPE:
         case ValueKind::TRANSFORM_STATE_TYPE:
         {
@@ -835,23 +1023,17 @@ bool Capture::APIDumpPrinter::D3DDecoder<Traits>::print_argument(FILE*          
         }
 
         case ValueKind::RENDER_STATE_VALUE:
+        case ValueKind::SAMPLER_STATE_VALUE:
         case ValueKind::TEXTURE_STAGE_STATE_VALUE:
         {
-            const auto format_state_value_func = [this, &info](const uint32_t& in_state,
-                                                               const uint32_t& in_value)
+            const auto format_state_value_func = [&info](const uint32_t& in_state,
+                                                         const uint32_t& in_value)
             {
                 StateValueInfo value_info = {};
 
-                if (info.kind == ValueKind::RENDER_STATE_VALUE)
-                {
-                    Traits::get_render_state_value_info(in_state,
-                                                       &value_info);
-                }
-                else
-                {
-                    Traits::get_texture_stage_state_value_info(in_state,
-                                                              &value_info);
-                }
+                D3DNames::get_state_value_info(info.kind,
+                                               in_state,
+                                              &value_info);
 
                 return ValueFormatter::format_state_value(value_info,
                                                           in_value);
@@ -927,6 +1109,10 @@ bool Capture::APIDumpPrinter::D3DDecoder<Traits>::print_returned_value(FILE*    
             goto end;
         }
 
+        const bool is_enum = (info.kind == ValueKind::QUERY_TYPE          ||
+                              info.kind == ValueKind::RESOURCE_TYPE       ||
+                              info.kind == ValueKind::TEXTURE_FILTER_TYPE);
+
         if (info.kind              == ValueKind::HRESULT &&
             in_returned_value.type == APIInterceptor::ARGTYPE_I32)
         {
@@ -941,7 +1127,7 @@ bool Capture::APIDumpPrinter::D3DDecoder<Traits>::print_returned_value(FILE*    
             result = true;
         }
         else
-        if (info.kind              == ValueKind::RESOURCE_TYPE &&
+        if (is_enum                                                  &&
             in_returned_value.type == APIInterceptor::ARGTYPE_U32)
         {
             text   = format_enum(info.kind,
@@ -985,7 +1171,7 @@ void Capture::APIDumpPrinter::D3DDecoder<Traits>::register_created_objects(const
         {
             register_func(in_call.returned_value_ptr->get_ptr(),
                           Traits::get_create_api_object_type_name_ptr(),
-                                                                        true);  /* in_is_new */
+                          true); /* in_is_new */
         }
     }
     else
@@ -1005,12 +1191,17 @@ void Capture::APIDumpPrinter::D3DDecoder<Traits>::register_created_objects(const
         if (is_call_succeeded   &&
             method_info_ptr != nullptr)
         {
-            /* Create* methods always return new objects; Get* ones return existing objects, which may be unknown to us. */
-            constexpr char CREATE_PREFIX[] = "Create";
+            /* Create* methods, and EndStateBlock of Direct3D 9, always return new objects; Get* ones return existing objects, which may be unknown to us. */
+            constexpr char CREATE_PREFIX[]        = "Create";
+            constexpr char END_STATE_BLOCK_NAME[] = "EndStateBlock";
 
-            const bool is_create = (::strncmp(method_info_ptr->method_name_ptr,
-                                            CREATE_PREFIX,
-                                            sizeof(CREATE_PREFIX) - 1) == 0);
+            const int  create_difference          = ::strncmp(method_info_ptr->method_name_ptr,
+                                                              CREATE_PREFIX,
+                                                              sizeof(CREATE_PREFIX) - 1);
+            const int  end_state_block_difference = ::strcmp (method_info_ptr->method_name_ptr,
+                                                              END_STATE_BLOCK_NAME);
+            const bool is_new                     = (create_difference          == 0 ||
+                                                     end_state_block_difference == 0);
 
             for (uint32_t n_argument = 0;
                           n_argument < in_call.arg_out_vec.size();
@@ -1032,7 +1223,7 @@ void Capture::APIDumpPrinter::D3DDecoder<Traits>::register_created_objects(const
                 {
                     register_func(in_call.arg_out_vec.at(n_argument).get_ptr(),
                                   info.object_type_name_ptr,
-                                  is_create);
+                                  is_new);
                 }
             }
         }

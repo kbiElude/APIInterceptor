@@ -9,9 +9,10 @@
 #include <string.h>
 
 const uint32_t Capture::APIDumpPrinter::ValueFormatter::FVF_DIFFUSE                         = 0x00000040;
+const uint32_t Capture::APIDumpPrinter::ValueFormatter::FVF_LAST_BETA_D3DCOLOR              = 0x00008000; /* Direct3D 9 */
 const uint32_t Capture::APIDumpPrinter::ValueFormatter::FVF_LAST_BETA_UBYTE4                = 0x00001000;
 const uint32_t Capture::APIDumpPrinter::ValueFormatter::FVF_NORMAL                          = 0x00000010;
-const uint32_t Capture::APIDumpPrinter::ValueFormatter::FVF_POSITION_MASK                   = 0x0000000e;
+const uint32_t Capture::APIDumpPrinter::ValueFormatter::FVF_POSITION_MASK                   = 0x0000400e; /* the high bit is only used by Direct3D 9 */
 const uint32_t Capture::APIDumpPrinter::ValueFormatter::FVF_RESERVED_BIT                    = 0x00000020;
 const uint32_t Capture::APIDumpPrinter::ValueFormatter::FVF_SPECULAR                        = 0x00000080;
 const uint32_t Capture::APIDumpPrinter::ValueFormatter::FVF_TEXCOORD_SIZE_BASE_BIT          = 16; /* the size of the coordinates of stage 0; each stage has 2 more bits */
@@ -163,7 +164,8 @@ std::string Capture::APIDumpPrinter::ValueFormatter::format_fvf(const uint32_t& 
             {"D3DFVF_XYZB2",  0x8},
             {"D3DFVF_XYZB3",  0xa},
             {"D3DFVF_XYZB4",  0xc},
-            {"D3DFVF_XYZB5",  0xe}
+            {"D3DFVF_XYZB5",  0xe},
+            {"D3DFVF_XYZW",   0x4002}
         };
 
         const uint32_t n_tex_coord_sets = (in_value & FVF_TEXCOUNT_MASK) >> FVF_TEXCOUNT_SHIFT;
@@ -212,7 +214,8 @@ std::string Capture::APIDumpPrinter::ValueFormatter::format_fvf(const uint32_t& 
             }
         }
 
-        result += ((in_value & FVF_LAST_BETA_UBYTE4) != 0) ? " | D3DFVF_LASTBETA_UBYTE4" : "";
+        result += ((in_value & FVF_LAST_BETA_D3DCOLOR) != 0) ? " | D3DFVF_LASTBETA_D3DCOLOR" : "";
+        result += ((in_value & FVF_LAST_BETA_UBYTE4)   != 0) ? " | D3DFVF_LASTBETA_UBYTE4"   : "";
     }
 
     return result;

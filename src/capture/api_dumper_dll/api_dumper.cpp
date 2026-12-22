@@ -13,6 +13,7 @@
 #include "api_dumper.h"
 #include "d3d7_swapchain_reader.h"
 #include "d3d8_swapchain_reader.h"
+#include "d3d9_swapchain_reader.h"
 #include "opengl_swapchain_reader.h"
 #include "stopwatch.h"
 #include "zstd_file_writer.h"
@@ -690,6 +691,18 @@ bool APIDumper::read_frame_surface(const APIInterceptor::APIFunction&         in
             void* const device_ptr = const_cast<void*>(in_arguments_in_ptr[0].get_ptr() );
 
             result = Capture::APIDumperDLL::D3D8SwapchainReader::read(device_ptr,
+                                                                     &out_surface_ptr->extents_u32vec2,
+                                                                      rgba_ptr);
+
+            break;
+        }
+
+        case APIInterceptor::APIFUNCTION_D3D9_IDIRECT3DDEVICE9_PRESENT:
+        {
+            /* The device is the first argument of the call. */
+            void* const device_ptr = const_cast<void*>(in_arguments_in_ptr[0].get_ptr() );
+
+            result = Capture::APIDumperDLL::D3D9SwapchainReader::read(device_ptr,
                                                                      &out_surface_ptr->extents_u32vec2,
                                                                       rgba_ptr);
 

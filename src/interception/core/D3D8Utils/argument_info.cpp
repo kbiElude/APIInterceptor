@@ -63,31 +63,16 @@ bool Interception::Core::D3D8Utils::get_argument_info(const APIInterceptor::APIF
 
 uint32_t Interception::Core::D3D8Utils::get_n_arguments(const APIInterceptor::APIFunction& in_function)
 {
-    const Interception::Hooks::D3D8::SignatureEntry* signature_entry = get_signature_entry_ptr(in_function);
-    uint32_t              result          = 0;
-
-    if (signature_entry != nullptr)
-    {
-        result = static_cast<uint32_t>(signature_entry->get_argument_info_vec_func_ptr().size() );
-    }
-
-    return result;
+    return Interception::Core::Common::get_n_arguments(get_signature_entry_ptr(in_function) );
 }
 
 bool Interception::Core::D3D8Utils::get_return_info(const APIInterceptor::APIFunction&       in_function,
                                                     Interception::Hooks::D3D8::ArgumentInfo* out_return_info_ptr)
 {
-    const Interception::Hooks::D3D8::SignatureEntry* signature_entry = get_signature_entry_ptr(in_function);
-    bool                  result          = false;
+    const auto* signature_entry_ptr = get_signature_entry_ptr(in_function);
 
-    if (signature_entry != nullptr)
-    {
-        *out_return_info_ptr = signature_entry->get_return_info_func_ptr();
-
-        result = true;
-    }
-
-    return result;
+    return Interception::Core::Common::get_return_info(signature_entry_ptr,
+                                                       out_return_info_ptr);
 }
 
 const Interception::Hooks::D3D8::SignatureEntry* Interception::Core::D3D8Utils::get_signature_entry_ptr(const APIInterceptor::APIFunction& in_function)

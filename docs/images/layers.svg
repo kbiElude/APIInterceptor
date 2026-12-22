@@ -35,9 +35,9 @@
   <rect class="b" x="20" y="170" width="680" height="100" rx="8"/>
   <text x="360" y="196" text-anchor="middle">Interception</text>
   <rect class="a" x="40" y="210" width="400" height="44" rx="6"/>
-  <text x="240" y="238" text-anchor="middle">Hooks: D3D8 · OpenGL · WGL · GDI32 · User32 · Kernel32</text>
+  <text x="240" y="238" text-anchor="middle">Hooks: D3D7/8/9 · OpenGL · WGL · GDI32 · User32 · Kernel32</text>
   <rect class="a" x="460" y="210" width="220" height="44" rx="6"/>
-  <text x="570" y="238" text-anchor="middle">Core: D3D8Utils · OpenGLUtils</text>
+  <text x="570" y="238" text-anchor="middle">Core: D3D*Utils · OpenGLUtils</text>
 
   <rect class="a" x="20" y="296" width="680" height="44" rx="8"/>
   <text x="360" y="323" text-anchor="middle">Common: callbacks, gate, data chunks, hooking, fatal errors</text>

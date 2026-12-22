@@ -19,6 +19,13 @@ Capture::APIDumpPrinter::NameTable Capture::APIDumpPrinter::get_shared_name_tabl
         SHARED_VALUE_NAME(D3DBACKBUFFER_TYPE_RIGHT),
     };
 
+    static const ValueNameEntry basis_type_name_array[] =
+    {
+        SHARED_VALUE_NAME(D3DBASIS_BEZIER),
+        SHARED_VALUE_NAME(D3DBASIS_BSPLINE),
+        SHARED_VALUE_NAME(D3DBASIS_INTERPOLATE),
+    };
+
     static const ValueNameEntry blend_name_array[] =
     {
         {"D3DBLEND_ZERO",            1},
@@ -34,6 +41,8 @@ Capture::APIDumpPrinter::NameTable Capture::APIDumpPrinter::get_shared_name_tabl
         {"D3DBLEND_SRCALPHASAT",     11},
         {"D3DBLEND_BOTHSRCALPHA",    12},
         {"D3DBLEND_BOTHINVSRCALPHA", 13},
+        {"D3DBLEND_BLENDFACTOR",     14},
+        {"D3DBLEND_INVBLENDFACTOR",  15},
     };
 
     static const ValueNameEntry blend_op_name_array[] =
@@ -99,49 +108,9 @@ Capture::APIDumpPrinter::NameTable Capture::APIDumpPrinter::get_shared_name_tabl
 
     static const ValueNameEntry format_name_array[] =
     {
-        SHARED_VALUE_NAME(D3DFMT_UNKNOWN),
-        SHARED_VALUE_NAME(D3DFMT_R8G8B8),
-        SHARED_VALUE_NAME(D3DFMT_A8R8G8B8),
-        SHARED_VALUE_NAME(D3DFMT_X8R8G8B8),
-        SHARED_VALUE_NAME(D3DFMT_R5G6B5),
-        SHARED_VALUE_NAME(D3DFMT_X1R5G5B5),
-        SHARED_VALUE_NAME(D3DFMT_A1R5G5B5),
-        SHARED_VALUE_NAME(D3DFMT_A4R4G4B4),
-        SHARED_VALUE_NAME(D3DFMT_R3G3B2),
-        SHARED_VALUE_NAME(D3DFMT_A8),
-        SHARED_VALUE_NAME(D3DFMT_A8R3G3B2),
-        SHARED_VALUE_NAME(D3DFMT_X4R4G4B4),
-        SHARED_VALUE_NAME(D3DFMT_A2B10G10R10),
-        SHARED_VALUE_NAME(D3DFMT_G16R16),
-        SHARED_VALUE_NAME(D3DFMT_A8P8),
-        SHARED_VALUE_NAME(D3DFMT_P8),
-        SHARED_VALUE_NAME(D3DFMT_L8),
-        SHARED_VALUE_NAME(D3DFMT_A8L8),
-        SHARED_VALUE_NAME(D3DFMT_A4L4),
-        SHARED_VALUE_NAME(D3DFMT_V8U8),
-        SHARED_VALUE_NAME(D3DFMT_L6V5U5),
-        SHARED_VALUE_NAME(D3DFMT_X8L8V8U8),
-        SHARED_VALUE_NAME(D3DFMT_Q8W8V8U8),
-        SHARED_VALUE_NAME(D3DFMT_V16U16),
-        SHARED_VALUE_NAME(D3DFMT_W11V11U10),
-        SHARED_VALUE_NAME(D3DFMT_A2W10V10U10),
-        SHARED_VALUE_NAME(D3DFMT_UYVY),
-        SHARED_VALUE_NAME(D3DFMT_YUY2),
-        SHARED_VALUE_NAME(D3DFMT_DXT1),
-        SHARED_VALUE_NAME(D3DFMT_DXT2),
-        SHARED_VALUE_NAME(D3DFMT_DXT3),
-        SHARED_VALUE_NAME(D3DFMT_DXT4),
-        SHARED_VALUE_NAME(D3DFMT_DXT5),
-        SHARED_VALUE_NAME(D3DFMT_D16_LOCKABLE),
-        SHARED_VALUE_NAME(D3DFMT_D32),
-        SHARED_VALUE_NAME(D3DFMT_D15S1),
-        SHARED_VALUE_NAME(D3DFMT_D24S8),
-        SHARED_VALUE_NAME(D3DFMT_D16),
-        SHARED_VALUE_NAME(D3DFMT_D24X8),
-        SHARED_VALUE_NAME(D3DFMT_D24X4S4),
-        SHARED_VALUE_NAME(D3DFMT_VERTEXDATA),
-        SHARED_VALUE_NAME(D3DFMT_INDEX16),
-        SHARED_VALUE_NAME(D3DFMT_INDEX32),
+        #define D3D_FORMAT(name, value) SHARED_VALUE_NAME(name),
+        #include "interception/hooks/common/d3d_formats.inl"
+        #undef D3D_FORMAT
     };
 
     static const ValueNameEntry light_type_name_array[] =
@@ -177,6 +146,14 @@ Capture::APIDumpPrinter::NameTable Capture::APIDumpPrinter::get_shared_name_tabl
         SHARED_VALUE_NAME(D3DMULTISAMPLE_14_SAMPLES),
         SHARED_VALUE_NAME(D3DMULTISAMPLE_15_SAMPLES),
         SHARED_VALUE_NAME(D3DMULTISAMPLE_16_SAMPLES),
+    };
+
+    static const ValueNameEntry order_type_name_array[] =
+    {
+        SHARED_VALUE_NAME(D3DORDER_LINEAR),
+        SHARED_VALUE_NAME(D3DORDER_QUADRATIC),
+        SHARED_VALUE_NAME(D3DORDER_CUBIC),
+        SHARED_VALUE_NAME(D3DORDER_QUINTIC),
     };
 
     static const ValueNameEntry pool_name_array[] =
@@ -253,6 +230,19 @@ Capture::APIDumpPrinter::NameTable Capture::APIDumpPrinter::get_shared_name_tabl
         {"D3DTA_TEMP",     5},
     };
 
+    /* The cubic filters are of Direct3D 8, the quad ones of Direct3D 9. */
+    static const ValueNameEntry texture_filter_type_name_array[] =
+    {
+        {"D3DTEXF_NONE",          0},
+        {"D3DTEXF_POINT",         1},
+        {"D3DTEXF_LINEAR",        2},
+        {"D3DTEXF_ANISOTROPIC",   3},
+        {"D3DTEXF_FLATCUBIC",     4},
+        {"D3DTEXF_GAUSSIANCUBIC", 5},
+        {"D3DTEXF_PYRAMIDALQUAD", 6},
+        {"D3DTEXF_GAUSSIANQUAD",  7},
+    };
+
     static const ValueNameEntry texture_op_name_array[] =
     {
         {"D3DTOP_DISABLE",                   1},
@@ -312,6 +302,7 @@ Capture::APIDumpPrinter::NameTable Capture::APIDumpPrinter::get_shared_name_tabl
     const NameTable name_table_array[] =
     {
         SHARED_TABLE(back_buffer_type_name_array),
+        SHARED_TABLE(basis_type_name_array),
         SHARED_TABLE(blend_name_array),
         SHARED_TABLE(blend_op_name_array),
         SHARED_TABLE(cmp_func_name_array),
@@ -324,6 +315,7 @@ Capture::APIDumpPrinter::NameTable Capture::APIDumpPrinter::get_shared_name_tabl
         SHARED_TABLE(light_type_name_array),
         SHARED_TABLE(material_color_source_name_array),
         SHARED_TABLE(multisample_type_name_array),
+        SHARED_TABLE(order_type_name_array),
         SHARED_TABLE(pool_name_array),
         SHARED_TABLE(primitive_type_name_array),
         SHARED_TABLE(resource_type_name_array),
@@ -332,6 +324,7 @@ Capture::APIDumpPrinter::NameTable Capture::APIDumpPrinter::get_shared_name_tabl
         SHARED_TABLE(stencil_op_name_array),
         SHARED_TABLE(texture_address_name_array),
         SHARED_TABLE(texture_argument_name_array),
+        SHARED_TABLE(texture_filter_type_name_array),
         SHARED_TABLE(texture_op_name_array),
         SHARED_TABLE(transform_state_type_name_array),
         SHARED_TABLE(z_buffer_type_name_array)

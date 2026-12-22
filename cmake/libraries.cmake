@@ -33,7 +33,7 @@ if (APIINTERCEPTOR_BUILD_LIBS)
 
         add_library(APIDumpNames STATIC ${APIDumpNamesIncludes} ${APIDumpNamesSources})
 
-        target_link_libraries(APIDumpNames PUBLIC APIDumpLoader D3D7Utils D3D8Utils)
+        target_link_libraries(APIDumpNames PUBLIC APIDumpLoader D3D7Utils D3D8Utils D3D9Utils)
 
         source_group ("APIDumpNames include files" FILES ${APIDumpNamesIncludes})
         source_group ("APIDumpNames source files"  FILES ${APIDumpNamesSources})

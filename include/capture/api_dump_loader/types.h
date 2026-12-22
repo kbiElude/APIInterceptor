@@ -11,6 +11,7 @@ namespace Capture
 {
     namespace APIDumpLoader
     {
+        /* The results of an analysis are stored with the numbers of the groups: a new one goes last. */
         enum class APIGroup
         {
             D3D7,
@@ -19,6 +20,7 @@ namespace Capture
             GL,
             USER32,
             WGL,
+            D3D9,
 
             UNKNOWN
         };

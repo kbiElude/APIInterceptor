@@ -10,6 +10,7 @@
 #include "common/logger.h"
 #include "interception/hooks/D3D7/interceptors.h"
 #include "interception/hooks/D3D8/interceptors.h"
+#include "interception/hooks/D3D9/interceptors.h"
 #include "interception/hooks/GDI32/interceptors.h"
 #include "interception/hooks/Kernel32/interceptors.h"
 #include "interception/hooks/OpenGL/interceptors.h"
@@ -89,11 +90,13 @@ INT APIENTRY DllMain(HMODULE in_module_handle,
 
             Interception::Hooks::D3D7::on_attach();
             Interception::Hooks::D3D8::on_attach();
+            Interception::Hooks::D3D9::on_attach();
             break;
         }
 
         case DLL_PROCESS_DETACH:
         {
+            Interception::Hooks::D3D9::on_detach();
             Interception::Hooks::D3D8::on_detach();
             Interception::Hooks::D3D7::on_detach();
 

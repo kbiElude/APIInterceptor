@@ -49,6 +49,12 @@ Capture::APIDumpLoader::APIGroup Capture::APIDumpLoader::get_api_group(const API
     {
         result = APIGroup::D3D7;
     }
+    else
+    if (in_function >= APIInterceptor::APIFUNCTION_D3D9_FIRST &&
+        in_function <= APIInterceptor::APIFUNCTION_D3D9_LAST)
+    {
+        result = APIGroup::D3D9;
+    }
 
     return result;
 }
@@ -101,6 +107,13 @@ const char* Capture::APIDumpLoader::get_api_group_name(const APIGroup& in_group)
             break;
         }
 
+        case APIGroup::D3D9:
+        {
+            result_ptr = "d3d9";
+
+            break;
+        }
+
         case APIGroup::UNKNOWN:
         {
             break;
@@ -123,6 +136,7 @@ const std::vector<Capture::APIDumpLoader::APIGroup>& Capture::APIDumpLoader::get
     {
         APIGroup::D3D7,
         APIGroup::D3D8,
+        APIGroup::D3D9,
         APIGroup::GDI32,
         APIGroup::GL,
         APIGroup::USER32,

@@ -5,6 +5,7 @@
 #include "interception/hooks/D3D8/hook_policy.h"
 
 #include "interception/core/D3D8Utils/shader_tokens.h"
+#include "interception/core/D3DUtils/shader_tokens.h"
 #include "interception/hooks/common/argument_factory.h"
 #include "interception/hooks/D3D8/argument_modifier.h"
 #include <algorithm>
@@ -68,7 +69,7 @@ void Interception::Hooks::D3D8::HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIR
                                                                                                                                         const DWORD*                         in_function_ptr,
                                                                                                                                         DWORD*                               in_handle_ptr)
 {
-    const uint32_t n_function_tokens = Interception::Core::D3D8Utils::get_n_shader_function_tokens(in_function_ptr);
+    const uint32_t n_function_tokens = Interception::Core::D3DUtils::get_n_shader_function_tokens(in_function_ptr);
 
     (void) in_self;
     (void) in_handle_ptr;
@@ -85,7 +86,7 @@ void Interception::Hooks::D3D8::HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIR
                                                                                                                                          DWORD                                in_usage)
 {
     const uint32_t n_declaration_tokens = Interception::Core::D3D8Utils::get_n_vertex_declaration_tokens(in_declaration_ptr);
-    const uint32_t n_function_tokens    = Interception::Core::D3D8Utils::get_n_shader_function_tokens(in_function_ptr);
+    const uint32_t n_function_tokens    = Interception::Core::D3DUtils::get_n_shader_function_tokens(in_function_ptr);
 
     (void) in_self;
     (void) in_handle_ptr;

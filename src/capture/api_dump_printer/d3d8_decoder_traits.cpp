@@ -4,32 +4,14 @@
  */
 #include "d3d8_decoder_traits.h"
 
-bool Capture::APIDumpPrinter::D3D8DecoderTraits::get_argument_info(const APIInterceptor::APIFunction& in_function,
-                                                                   const uint32_t&                    in_n_argument,
-                                                                   ArgumentInfo*                      out_argument_info_ptr)
-{
-    return Interception::Core::D3D8Utils::get_argument_info(in_function,
-                                                            in_n_argument,
-                                                            out_argument_info_ptr);
-}
+#include "d3d_names.h"
 
-APIInterceptor::APIFunction Capture::APIDumpPrinter::D3D8DecoderTraits::get_create_api_function()
-{
-    return APIInterceptor::APIFUNCTION_D3D8_DIRECT3DCREATE8;
-}
+#define D3D8_TABLE(array)           array, static_cast<uint32_t>(sizeof(array) / sizeof(array[0]) )
+#define D3D8_VALUE_NAME(enumerator) {#enumerator, static_cast<uint32_t>(Interception::Hooks::D3D8::enumerator)}
 
 const char* Capture::APIDumpPrinter::D3D8DecoderTraits::get_create_api_object_type_name_ptr()
 {
     return "Direct3D8";
-}
-
-bool Capture::APIDumpPrinter::D3D8DecoderTraits::get_flag_name_table(const ValueKind&      in_kind,
-                                                                     const FlagNameEntry** out_table_ptr_ptr,
-                                                                     uint32_t*             out_n_entries_ptr)
-{
-    return Capture::APIDumpPrinter::get_flag_name_table(in_kind,
-                                                        out_table_ptr_ptr,
-                                                        out_n_entries_ptr);
 }
 
 Capture::APIDumpPrinter::ValueFormatter::FvfStyle Capture::APIDumpPrinter::D3D8DecoderTraits::get_fvf_style()
@@ -38,37 +20,170 @@ Capture::APIDumpPrinter::ValueFormatter::FvfStyle Capture::APIDumpPrinter::D3D8D
     return {"PSIZE", true /* has_shader_handles */};
 }
 
-const Interception::Hooks::D3D8::MethodInfo* Capture::APIDumpPrinter::D3D8DecoderTraits::get_method_info_ptr(const APIInterceptor::APIFunction& in_function)
-{
-    return Interception::Core::D3D8Utils::get_method_info_ptr(in_function);
-}
-
-bool Capture::APIDumpPrinter::D3D8DecoderTraits::get_render_state_value_info(const uint32_t& in_render_state,
-                                                                             StateValueInfo* out_info_ptr)
-{
-    return Capture::APIDumpPrinter::get_render_state_value_info(in_render_state,
-                                                                out_info_ptr);
-}
-
-bool Capture::APIDumpPrinter::D3D8DecoderTraits::get_return_info(const APIInterceptor::APIFunction& in_function,
-                                                                 ArgumentInfo*                      out_return_info_ptr)
-{
-    return Interception::Core::D3D8Utils::get_return_info(in_function,
-                                                          out_return_info_ptr);
-}
-
-bool Capture::APIDumpPrinter::D3D8DecoderTraits::get_texture_stage_state_value_info(const uint32_t& in_texture_stage_state,
-                                                                                    StateValueInfo* out_info_ptr)
-{
-    return Capture::APIDumpPrinter::get_texture_stage_state_value_info(in_texture_stage_state,
-                                                                       out_info_ptr);
-}
-
 bool Capture::APIDumpPrinter::D3D8DecoderTraits::get_value_name_table(const ValueKind&       in_kind,
                                                                       const ValueNameEntry** out_table_ptr_ptr,
                                                                       uint32_t*              out_n_entries_ptr)
 {
-    return Capture::APIDumpPrinter::get_value_name_table(in_kind,
-                                                         out_table_ptr_ptr,
-                                                         out_n_entries_ptr);
+    static const ValueNameEntry render_state_type_name_array[] =
+    {
+        D3D8_VALUE_NAME(D3DRS_ZENABLE),
+        D3D8_VALUE_NAME(D3DRS_FILLMODE),
+        D3D8_VALUE_NAME(D3DRS_SHADEMODE),
+        D3D8_VALUE_NAME(D3DRS_LINEPATTERN),
+        D3D8_VALUE_NAME(D3DRS_ZWRITEENABLE),
+        D3D8_VALUE_NAME(D3DRS_ALPHATESTENABLE),
+        D3D8_VALUE_NAME(D3DRS_LASTPIXEL),
+        D3D8_VALUE_NAME(D3DRS_SRCBLEND),
+        D3D8_VALUE_NAME(D3DRS_DESTBLEND),
+        D3D8_VALUE_NAME(D3DRS_CULLMODE),
+        D3D8_VALUE_NAME(D3DRS_ZFUNC),
+        D3D8_VALUE_NAME(D3DRS_ALPHAREF),
+        D3D8_VALUE_NAME(D3DRS_ALPHAFUNC),
+        D3D8_VALUE_NAME(D3DRS_DITHERENABLE),
+        D3D8_VALUE_NAME(D3DRS_ALPHABLENDENABLE),
+        D3D8_VALUE_NAME(D3DRS_FOGENABLE),
+        D3D8_VALUE_NAME(D3DRS_SPECULARENABLE),
+        D3D8_VALUE_NAME(D3DRS_ZVISIBLE),
+        D3D8_VALUE_NAME(D3DRS_FOGCOLOR),
+        D3D8_VALUE_NAME(D3DRS_FOGTABLEMODE),
+        D3D8_VALUE_NAME(D3DRS_FOGSTART),
+        D3D8_VALUE_NAME(D3DRS_FOGEND),
+        D3D8_VALUE_NAME(D3DRS_FOGDENSITY),
+        D3D8_VALUE_NAME(D3DRS_EDGEANTIALIAS),
+        D3D8_VALUE_NAME(D3DRS_ZBIAS),
+        D3D8_VALUE_NAME(D3DRS_RANGEFOGENABLE),
+        D3D8_VALUE_NAME(D3DRS_STENCILENABLE),
+        D3D8_VALUE_NAME(D3DRS_STENCILFAIL),
+        D3D8_VALUE_NAME(D3DRS_STENCILZFAIL),
+        D3D8_VALUE_NAME(D3DRS_STENCILPASS),
+        D3D8_VALUE_NAME(D3DRS_STENCILFUNC),
+        D3D8_VALUE_NAME(D3DRS_STENCILREF),
+        D3D8_VALUE_NAME(D3DRS_STENCILMASK),
+        D3D8_VALUE_NAME(D3DRS_STENCILWRITEMASK),
+        D3D8_VALUE_NAME(D3DRS_TEXTUREFACTOR),
+        D3D8_VALUE_NAME(D3DRS_WRAP0),
+        D3D8_VALUE_NAME(D3DRS_WRAP1),
+        D3D8_VALUE_NAME(D3DRS_WRAP2),
+        D3D8_VALUE_NAME(D3DRS_WRAP3),
+        D3D8_VALUE_NAME(D3DRS_WRAP4),
+        D3D8_VALUE_NAME(D3DRS_WRAP5),
+        D3D8_VALUE_NAME(D3DRS_WRAP6),
+        D3D8_VALUE_NAME(D3DRS_WRAP7),
+        D3D8_VALUE_NAME(D3DRS_CLIPPING),
+        D3D8_VALUE_NAME(D3DRS_LIGHTING),
+        D3D8_VALUE_NAME(D3DRS_AMBIENT),
+        D3D8_VALUE_NAME(D3DRS_FOGVERTEXMODE),
+        D3D8_VALUE_NAME(D3DRS_COLORVERTEX),
+        D3D8_VALUE_NAME(D3DRS_LOCALVIEWER),
+        D3D8_VALUE_NAME(D3DRS_NORMALIZENORMALS),
+        D3D8_VALUE_NAME(D3DRS_DIFFUSEMATERIALSOURCE),
+        D3D8_VALUE_NAME(D3DRS_SPECULARMATERIALSOURCE),
+        D3D8_VALUE_NAME(D3DRS_AMBIENTMATERIALSOURCE),
+        D3D8_VALUE_NAME(D3DRS_EMISSIVEMATERIALSOURCE),
+        D3D8_VALUE_NAME(D3DRS_VERTEXBLEND),
+        D3D8_VALUE_NAME(D3DRS_CLIPPLANEENABLE),
+        D3D8_VALUE_NAME(D3DRS_SOFTWAREVERTEXPROCESSING),
+        D3D8_VALUE_NAME(D3DRS_POINTSIZE),
+        D3D8_VALUE_NAME(D3DRS_POINTSIZE_MIN),
+        D3D8_VALUE_NAME(D3DRS_POINTSPRITEENABLE),
+        D3D8_VALUE_NAME(D3DRS_POINTSCALEENABLE),
+        D3D8_VALUE_NAME(D3DRS_POINTSCALE_A),
+        D3D8_VALUE_NAME(D3DRS_POINTSCALE_B),
+        D3D8_VALUE_NAME(D3DRS_POINTSCALE_C),
+        D3D8_VALUE_NAME(D3DRS_MULTISAMPLEANTIALIAS),
+        D3D8_VALUE_NAME(D3DRS_MULTISAMPLEMASK),
+        D3D8_VALUE_NAME(D3DRS_PATCHEDGESTYLE),
+        D3D8_VALUE_NAME(D3DRS_PATCHSEGMENTS),
+        D3D8_VALUE_NAME(D3DRS_DEBUGMONITORTOKEN),
+        D3D8_VALUE_NAME(D3DRS_POINTSIZE_MAX),
+        D3D8_VALUE_NAME(D3DRS_INDEXEDVERTEXBLENDENABLE),
+        D3D8_VALUE_NAME(D3DRS_COLORWRITEENABLE),
+        D3D8_VALUE_NAME(D3DRS_TWEENFACTOR),
+        D3D8_VALUE_NAME(D3DRS_BLENDOP),
+        D3D8_VALUE_NAME(D3DRS_POSITIONORDER),
+        D3D8_VALUE_NAME(D3DRS_NORMALORDER),
+    };
+
+    static const ValueNameEntry swap_effect_name_array[] =
+    {
+        D3D8_VALUE_NAME(D3DSWAPEFFECT_DISCARD),
+        D3D8_VALUE_NAME(D3DSWAPEFFECT_FLIP),
+        D3D8_VALUE_NAME(D3DSWAPEFFECT_COPY),
+        D3D8_VALUE_NAME(D3DSWAPEFFECT_COPY_VSYNC),
+    };
+
+    static const ValueNameEntry texture_stage_state_type_name_array[] =
+    {
+        D3D8_VALUE_NAME(D3DTSS_COLOROP),
+        D3D8_VALUE_NAME(D3DTSS_COLORARG1),
+        D3D8_VALUE_NAME(D3DTSS_COLORARG2),
+        D3D8_VALUE_NAME(D3DTSS_ALPHAOP),
+        D3D8_VALUE_NAME(D3DTSS_ALPHAARG1),
+        D3D8_VALUE_NAME(D3DTSS_ALPHAARG2),
+        D3D8_VALUE_NAME(D3DTSS_BUMPENVMAT00),
+        D3D8_VALUE_NAME(D3DTSS_BUMPENVMAT01),
+        D3D8_VALUE_NAME(D3DTSS_BUMPENVMAT10),
+        D3D8_VALUE_NAME(D3DTSS_BUMPENVMAT11),
+        D3D8_VALUE_NAME(D3DTSS_TEXCOORDINDEX),
+        D3D8_VALUE_NAME(D3DTSS_ADDRESSU),
+        D3D8_VALUE_NAME(D3DTSS_ADDRESSV),
+        D3D8_VALUE_NAME(D3DTSS_BORDERCOLOR),
+        D3D8_VALUE_NAME(D3DTSS_MAGFILTER),
+        D3D8_VALUE_NAME(D3DTSS_MINFILTER),
+        D3D8_VALUE_NAME(D3DTSS_MIPFILTER),
+        D3D8_VALUE_NAME(D3DTSS_MIPMAPLODBIAS),
+        D3D8_VALUE_NAME(D3DTSS_MAXMIPLEVEL),
+        D3D8_VALUE_NAME(D3DTSS_MAXANISOTROPY),
+        D3D8_VALUE_NAME(D3DTSS_BUMPENVLSCALE),
+        D3D8_VALUE_NAME(D3DTSS_BUMPENVLOFFSET),
+        D3D8_VALUE_NAME(D3DTSS_TEXTURETRANSFORMFLAGS),
+        D3D8_VALUE_NAME(D3DTSS_ADDRESSW),
+        D3D8_VALUE_NAME(D3DTSS_COLORARG0),
+        D3D8_VALUE_NAME(D3DTSS_ALPHAARG0),
+        D3D8_VALUE_NAME(D3DTSS_RESULTARG),
+    };
+
+    const auto set_table_func = [&](const ValueNameEntry* in_table_ptr,
+                                    const uint32_t&       in_n_entries)
+    {
+        *out_table_ptr_ptr = in_table_ptr;
+        *out_n_entries_ptr = in_n_entries;
+    };
+
+    bool result = true;
+
+    switch (in_kind)
+    {
+        case ValueKind::RENDER_STATE_TYPE:
+        {
+            set_table_func(D3D8_TABLE(render_state_type_name_array) );
+
+            break;
+        }
+
+        case ValueKind::SWAP_EFFECT:
+        {
+            set_table_func(D3D8_TABLE(swap_effect_name_array) );
+
+            break;
+        }
+
+        case ValueKind::TEXTURE_STAGE_STATE_TYPE:
+        {
+            set_table_func(D3D8_TABLE(texture_stage_state_type_name_array) );
+
+            break;
+        }
+
+        default:
+        {
+            result = D3DNames::get_value_name_table(in_kind,
+                                                    out_table_ptr_ptr,
+                                                    out_n_entries_ptr);
+
+            break;
+        }
+    }
+
+    return result;
 }

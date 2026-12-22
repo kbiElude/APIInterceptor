@@ -9,6 +9,7 @@
 #define D3D8UTILS_TYPES_H
 
 #include "interception/core/common/argument_category.h"
+#include "interception/core/common/d3d_type_traits.h"
 #include "interception/hooks/D3D8/types.h"
 #include <type_traits>
 
@@ -69,18 +70,16 @@ namespace Interception
 
             /* Structures which are captured when passed by pointer. */
             template<typename T>
-            struct StructTraits
+            struct StructTraits : public Interception::Core::Common::D3DStructTraits<T>
             {
-                static const bool                                 is_captured     = false;
-                static const bool                                 is_input_output = false;
-                static const Interception::Hooks::D3D8::ValueKind kind            = Interception::Hooks::D3D8::ValueKind::PLAIN;
+                /* Stub */
             };
 
             /* Meaning of a scalar. */
             template<typename T>
-            struct ValueKindOf
+            struct ValueKindOf : public Interception::Core::Common::D3DValueKindOf<T>
             {
-                static const Interception::Hooks::D3D8::ValueKind kind = Interception::Hooks::D3D8::ValueKind::PLAIN;
+                /* Stub */
             };
 
             #define D3D8_INTERFACE_TRAITS(type, interface_name, object_type_name) \
@@ -105,54 +104,21 @@ namespace Interception
             #undef D3D8_INTERFACE_TRAITS
 
             #define D3D8_STRUCT_TRAITS(type, kind_value, is_input_output_value) \
-                template<> struct StructTraits<type> \
-                { \
-                    static const bool      is_captured     = true; \
-                    static const bool      is_input_output = is_input_output_value; \
-                    static const Interception::Hooks::D3D8::ValueKind kind            = Interception::Hooks::D3D8::ValueKind::kind_value; \
-                };
+                template<> struct StructTraits<type> : public Interception::Core::Common::D3DCapturedStructTraits<Interception::Hooks::D3D8::ValueKind::kind_value, is_input_output_value> { /* Stub */ };
 
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DADAPTER_IDENTIFIER8,        ADAPTER_IDENTIFIER,  false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DBOX,                        BOX,                 false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DCAPS8,                      CAPS,                false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DCLIPSTATUS8,                CLIP_STATUS,         false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DDEVICE_CREATION_PARAMETERS, CREATION_PARAMETERS, false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DDISPLAYMODE,                DISPLAY_MODE,        false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DGAMMARAMP,                  GAMMA_RAMP,          false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DINDEXBUFFER_DESC,           INDEX_BUFFER_DESC,   false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DLIGHT8,                     LIGHT,               false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DLOCKED_BOX,                 LOCKED_BOX,          false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DLOCKED_RECT,                LOCKED_RECT,         false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DMATERIAL8,                  MATERIAL,            false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DMATRIX,                     MATRIX,              false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DPRESENT_PARAMETERS,         PRESENT_PARAMETERS,  true)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DRASTER_STATUS,              RASTER_STATUS,       false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DRECTPATCH_INFO,             RECT_PATCH_INFO,     false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DSURFACE_DESC,               SURFACE_DESC,        false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DTRIPATCH_INFO,              TRI_PATCH_INFO,      false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DVERTEXBUFFER_DESC,          VERTEX_BUFFER_DESC,  false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DVIEWPORT8,                  VIEWPORT,            false)
-            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DVOLUME_DESC,                VOLUME_DESC,         false)
+            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DADAPTER_IDENTIFIER8, ADAPTER_IDENTIFIER, false)
+            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DCAPS8,               CAPS,               false)
+            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DPRESENT_PARAMETERS,  PRESENT_PARAMETERS, true)
+            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DSURFACE_DESC,        SURFACE_DESC,       false)
+            D3D8_STRUCT_TRAITS(Interception::Hooks::D3D8::D3DVOLUME_DESC,         VOLUME_DESC,        false)
             #undef D3D8_STRUCT_TRAITS
 
             #define D3D8_VALUE_KIND_OF(type, kind_value) \
-                template<> struct ValueKindOf<type> { static const Interception::Hooks::D3D8::ValueKind kind = Interception::Hooks::D3D8::ValueKind::kind_value; };
+                template<> struct ValueKindOf<type> : public Interception::Core::Common::D3DValueKindIs<Interception::Hooks::D3D8::ValueKind::kind_value> { /* Stub */ };
 
-            D3D8_VALUE_KIND_OF(Interception::Hooks::D3D8::D3DBACKBUFFER_TYPE,       BACK_BUFFER_TYPE)
-            D3D8_VALUE_KIND_OF(Interception::Hooks::D3D8::D3DCUBEMAP_FACES,         CUBE_MAP_FACE)
-            D3D8_VALUE_KIND_OF(Interception::Hooks::D3D8::D3DDEVTYPE,               DEVICE_TYPE)
-            D3D8_VALUE_KIND_OF(Interception::Hooks::D3D8::D3DFORMAT,                FORMAT)
-            D3D8_VALUE_KIND_OF(Interception::Hooks::D3D8::D3DMULTISAMPLE_TYPE,      MULTI_SAMPLE_TYPE)
-            D3D8_VALUE_KIND_OF(Interception::Hooks::D3D8::D3DPOOL,                  POOL)
-            D3D8_VALUE_KIND_OF(Interception::Hooks::D3D8::D3DPRIMITIVETYPE,         PRIMITIVE_TYPE)
             D3D8_VALUE_KIND_OF(Interception::Hooks::D3D8::D3DRENDERSTATETYPE,       RENDER_STATE_TYPE)
-            D3D8_VALUE_KIND_OF(Interception::Hooks::D3D8::D3DRESOURCETYPE,          RESOURCE_TYPE)
-            D3D8_VALUE_KIND_OF(Interception::Hooks::D3D8::D3DSTATEBLOCKTYPE,        STATE_BLOCK_TYPE)
             D3D8_VALUE_KIND_OF(Interception::Hooks::D3D8::D3DSWAPEFFECT,            SWAP_EFFECT)
             D3D8_VALUE_KIND_OF(Interception::Hooks::D3D8::D3DTEXTURESTAGESTATETYPE, TEXTURE_STAGE_STATE_TYPE)
-            D3D8_VALUE_KIND_OF(Interception::Hooks::D3D8::D3DTRANSFORMSTATETYPE,    TRANSFORM_STATE_TYPE)
-            D3D8_VALUE_KIND_OF(int,                      BOOLEAN) /* BOOL */
-            D3D8_VALUE_KIND_OF(long,                     HRESULT)
             #undef D3D8_VALUE_KIND_OF
 
             /* What is common to the COM-based APIs needs to know of the types (see common/argument_category.h and common/object_patcher.h). */

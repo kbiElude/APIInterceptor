@@ -11,7 +11,7 @@ if (APIINTERCEPTOR_BUILD_TOOLS)
     target_link_libraries(APIDumper      InjectionLauncher)
     target_link_libraries(APIDumperDLL   APIInterceptor Zstd winmm)
     # --verify asks the executors of the replay what they can replay.
-    target_link_libraries(APIDumpPrinter APIDumpLoader APIDumpNames D3D7Utils D3D8Utils OpenGLUtils ReplayEngineCore)
+    target_link_libraries(APIDumpPrinter APIDumpLoader APIDumpNames D3D7Utils D3D8Utils D3D9Utils OpenGLUtils ReplayEngineCore)
 
     add_dependencies(APIDumper APIDumperDLL)
 

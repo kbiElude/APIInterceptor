@@ -17,6 +17,7 @@
 #include "capture/api_dump_names/function_names.h"
 #include "d3d7_decoder.h"
 #include "d3d8_decoder.h"
+#include "d3d9_decoder.h"
 #include "formatter.h"
 #include "printer.h"
 
@@ -288,7 +289,7 @@ void Capture::APIDumpPrinter::print_usage()
             "  --frame A[-B]       Only print calls from frame A (or frames A..B, inclusive). Frames are counted\n"
             "                      from 0; a frame ends with a swapchain present call. \"A-\" means A..last frame.\n"
             "  --api LIST          Only print calls from the specified comma-separated APIs.\n"
-            "                      Valid values: gdi32, gl, wgl, user32, d3d8, d3d7. Default: all.\n"
+            "                      Valid values: gdi32, gl, wgl, user32, d3d9, d3d8, d3d7. Default: all.\n"
             "  --stats             Instead of listing calls, print a call histogram and workload summary.\n"
             "                      Honors --frame and --api.\n"
             "  --compare FILE      Instead of listing calls: read the workload and FILE and say what they have in common (calls, frames, data, and the functions called a\n"
@@ -311,8 +312,10 @@ int Capture::APIDumpPrinter::run(int   in_argc,
     std::map<APIInterceptor::APIFunction, uint32_t>      call_count_map;
     D3D7Decoder                                          d3d7_decoder;
     D3D8Decoder                                          d3d8_decoder;
+    D3D9Decoder                                          d3d9_decoder;
     DecoderPtrMap                                        decoder_ptr_map   = {{Capture::APIDumpLoader::APIGroup::D3D7, &d3d7_decoder},
-                                                                              {Capture::APIDumpLoader::APIGroup::D3D8, &d3d8_decoder}};
+                                                                              {Capture::APIDumpLoader::APIGroup::D3D8, &d3d8_decoder},
+                                                                              {Capture::APIDumpLoader::APIGroup::D3D9, &d3d9_decoder}};
     std::map<Capture::APIDumpLoader::APIGroup, uint32_t> group_count_map;
     uint32_t                                             last_header_frame = UINT32_MAX;
     uint32_t                                             n_calls_selected  = 0;

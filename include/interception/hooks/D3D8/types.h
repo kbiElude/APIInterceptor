@@ -24,42 +24,14 @@ namespace Interception
         namespace D3D8
         {
             /* What Direct3D 9 has the same (see common/d3d_types.h). */
-            #define D3D_ENUM_BEGIN(name)        using Interception::Hooks::Common::name;
-            #define D3D_ENUM_END
-            #define D3D_ENUM_VALUE(name, value) using Interception::Hooks::Common::name;
-            #include "interception/hooks/common/d3d_enums.inl"
-            #undef D3D_ENUM_VALUE
-            #undef D3D_ENUM_END
-            #undef D3D_ENUM_BEGIN
+            #include "interception/hooks/common/d3d_type_imports.inl"
 
-            #define D3D_FLAG(name, value) using Interception::Hooks::Common::name;
-            #include "interception/hooks/common/d3d_flags.inl"
-            #undef D3D_FLAG
+            const DWORD D3DFVF_POSITION_MASK = 0x00E; /* Direct3D 9 has another one */
 
-            #define D3D_FORMAT(name, value) using Interception::Hooks::Common::name;
-            #include "interception/hooks/common/d3d_formats.inl"
-            #undef D3D_FORMAT
-
-            typedef Interception::Hooks::Common::D3DBOX                        D3DBOX;
-            typedef Interception::Hooks::Common::D3DCLIPSTATUS                 D3DCLIPSTATUS8;
-            typedef Interception::Hooks::Common::D3DCOLORVALUE                 D3DCOLORVALUE;
-            typedef Interception::Hooks::Common::D3DDEVICE_CREATION_PARAMETERS D3DDEVICE_CREATION_PARAMETERS;
-            typedef Interception::Hooks::Common::D3DDISPLAYMODE                D3DDISPLAYMODE;
-            typedef Interception::Hooks::Common::D3DFORMAT                     D3DFORMAT;
-            typedef Interception::Hooks::Common::D3DGAMMARAMP                  D3DGAMMARAMP;
-            typedef Interception::Hooks::Common::D3DINDEXBUFFER_DESC           D3DINDEXBUFFER_DESC;
-            typedef Interception::Hooks::Common::D3DLIGHT                      D3DLIGHT8;
-            typedef Interception::Hooks::Common::D3DLOCKED_BOX                 D3DLOCKED_BOX;
-            typedef Interception::Hooks::Common::D3DLOCKED_RECT                D3DLOCKED_RECT;
-            typedef Interception::Hooks::Common::D3DMATERIAL                   D3DMATERIAL8;
-            typedef Interception::Hooks::Common::D3DMATRIX                     D3DMATRIX;
-            typedef Interception::Hooks::Common::D3DRASTER_STATUS              D3DRASTER_STATUS;
-            typedef Interception::Hooks::Common::D3DRECT                       D3DRECT;
-            typedef Interception::Hooks::Common::D3DRECTPATCH_INFO             D3DRECTPATCH_INFO;
-            typedef Interception::Hooks::Common::D3DTRIPATCH_INFO              D3DTRIPATCH_INFO;
-            typedef Interception::Hooks::Common::D3DVECTOR                     D3DVECTOR;
-            typedef Interception::Hooks::Common::D3DVERTEXBUFFER_DESC          D3DVERTEXBUFFER_DESC;
-            typedef Interception::Hooks::Common::D3DVIEWPORT                   D3DVIEWPORT8;
+            typedef Interception::Hooks::Common::D3DCLIPSTATUS D3DCLIPSTATUS8;
+            typedef Interception::Hooks::Common::D3DLIGHT      D3DLIGHT8;
+            typedef Interception::Hooks::Common::D3DMATERIAL   D3DMATERIAL8;
+            typedef Interception::Hooks::Common::D3DVIEWPORT   D3DVIEWPORT8;
 
             struct D3DADAPTER_IDENTIFIER8
             {
@@ -74,63 +46,10 @@ namespace Interception
                 DWORD         WHQLLevel;
             };
 
-            typedef DWORD D3DCOLOR;
-
-            struct D3DCAPS8
+            /* Adds a field to what Direct3D 9 has the same. */
+            struct D3DCAPS8 : public Interception::Hooks::Common::D3DCAPS
             {
-                D3DDEVTYPE DeviceType;
-                UINT       AdapterOrdinal;
-                DWORD      Caps;
-                DWORD      Caps2;
-                DWORD      Caps3;
-                DWORD      PresentationIntervals;
-                DWORD      CursorCaps;
-                DWORD      DevCaps;
-                DWORD      PrimitiveMiscCaps;
-                DWORD      RasterCaps;
-                DWORD      ZCmpCaps;
-                DWORD      SrcBlendCaps;
-                DWORD      DestBlendCaps;
-                DWORD      AlphaCmpCaps;
-                DWORD      ShadeCaps;
-                DWORD      TextureCaps;
-                DWORD      TextureFilterCaps;
-                DWORD      CubeTextureFilterCaps;
-                DWORD      VolumeTextureFilterCaps;
-                DWORD      TextureAddressCaps;
-                DWORD      VolumeTextureAddressCaps;
-                DWORD      LineCaps;
-                DWORD      MaxTextureWidth;
-                DWORD      MaxTextureHeight;
-                DWORD      MaxVolumeExtent;
-                DWORD      MaxTextureRepeat;
-                DWORD      MaxTextureAspectRatio;
-                DWORD      MaxAnisotropy;
-                float      MaxVertexW;
-                float      GuardBandLeft;
-                float      GuardBandTop;
-                float      GuardBandRight;
-                float      GuardBandBottom;
-                float      ExtentsAdjust;
-                DWORD      StencilCaps;
-                DWORD      FVFCaps;
-                DWORD      TextureOpCaps;
-                DWORD      MaxTextureBlendStages;
-                DWORD      MaxSimultaneousTextures;
-                DWORD      VertexProcessingCaps;
-                DWORD      MaxActiveLights;
-                DWORD      MaxUserClipPlanes;
-                DWORD      MaxVertexBlendMatrices;
-                DWORD      MaxVertexBlendMatrixIndex;
-                float      MaxPointSize;
-                DWORD      MaxPrimitiveCount;
-                DWORD      MaxVertexIndex;
-                DWORD      MaxStreams;
-                DWORD      MaxStreamStride;
-                DWORD      VertexShaderVersion;
-                DWORD      MaxVertexShaderConst;
-                DWORD      PixelShaderVersion;
-                float      MaxPixelShaderValue;
+                float MaxPixelShaderValue;
             };
 
             static_assert(sizeof(D3DCAPS8) == 212, "D3DCAPS8 layout mismatch");
@@ -324,15 +243,7 @@ namespace Interception
                 UNKNOWN = COUNT
             };
 
-            struct MethodInfo
-            {
-                const char*                 full_name_ptr;      /* e.g. IDirect3DDevice8::Present */
-                APIInterceptor::APIFunction function;
-                const char*                 interface_name_ptr; /* e.g. IDirect3DDevice8          */
-                Interface                   interface_type;
-                const char*                 method_name_ptr;    /* e.g. Present                   */
-                uint32_t                    vtable_index;
-            };
+            typedef Interception::Hooks::Common::MethodInfo<Interface> MethodInfo;
 
             typedef IDirect3D8* (__stdcall* PFNDIRECT3DCREATE8PROC)(UINT);
 
@@ -343,79 +254,11 @@ namespace Interception
             #undef D3D8_METHOD
 
             /* Meaning of an API call argument; tells the printer how to decode it. */
-            enum class ValueKind : uint32_t
-            {
-                ADAPTER_IDENTIFIER,
-                BACK_BUFFER_TYPE,
-                BASIS_TYPE,
-                BOOLEAN,
-                BOX,
-                CAPS,
-                CLEAR_FLAGS,
-                CLIP_STATUS,
-                COLOR,
-                CREATE_FLAGS,
-                CREATION_PARAMETERS,
-                CUBE_MAP_FACE,
-                DEVICE_TYPE,
-                DISPLAY_MODE,
-                FLOAT_ARRAY,
-                FORMAT,
-                FVF_FLAGS,
-                GAMMA_RAMP,
-                GUID,
-                HRESULT,
-                INDEX_BUFFER_DESC,
-                LIGHT,
-                LIGHT_TYPE,
-                LOCK_FLAGS,
-                LOCKED_BOX,
-                LOCKED_RECT,
-                MATERIAL,
-                MATRIX,
-                MULTI_SAMPLE_TYPE,
-                OBJECT,
-                OBJECT_OUT,
-                ORDER_TYPE,
-                PLAIN,
-                POINT_ARRAY,
-                POOL,
-                PRESENT_PARAMETERS,
-                PRIMITIVE_TYPE,
-                RASTER_STATUS,
-                RECT,
-                RECT_ARRAY,
-                RECT_PATCH_INFO,
-                RENDER_STATE_TYPE,
-                RENDER_STATE_VALUE,
-                RESOURCE_TYPE,
-                STATE_BLOCK_TYPE,
-                SURFACE_DESC,
-                SWAP_EFFECT,
-                TEXTURE_STAGE_STATE_TYPE,
-                TEXTURE_STAGE_STATE_VALUE,
-                TRANSFORM_STATE_TYPE,
-                TRI_PATCH_INFO,
-                USAGE_FLAGS,
-                VERTEX_BUFFER_DESC,
-                VIEWPORT,
-                VOLUME_DESC
-            };
+            typedef Interception::Hooks::Common::D3DValueKind ValueKind;
 
-            /* Describes an argument or a returned value of a D3D8 method. Follows ValueKind, which it depends on. */
-            struct ArgumentInfo
-            {
-                ValueKind   kind;
-                const char* object_type_name_ptr; /* e.g. "Texture"; set for ValueKind::OBJECT and ::ObjectOut only */
-            };
-
-            /* DWORD argument which holds flags or a color, or whose meaning depends on another argument. */
-            struct ArgumentOverride
-            {
-                APIInterceptor::APIFunction function;
-                ValueKind                   kind;
-                uint32_t                    n_argument;
-            };
+            /* The descriptions of the arguments. Follow ValueKind, which they depend on. */
+            typedef Interception::Hooks::Common::ArgumentInfo<ValueKind>     ArgumentInfo;
+            typedef Interception::Hooks::Common::ArgumentOverride<ValueKind> ArgumentOverride;
 
             /* Enums are 32-bit in D3D8. */
             template<typename T>

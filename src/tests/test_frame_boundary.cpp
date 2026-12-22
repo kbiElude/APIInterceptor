@@ -10,6 +10,7 @@
 TEST(FrameBoundary, CallsWhichAlwaysEndAFrame)
 {
     EXPECT_TRUE(APIInterceptor::is_frame_boundary(APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_PRESENT,     0, nullptr) );
+    EXPECT_TRUE(APIInterceptor::is_frame_boundary(APIInterceptor::APIFUNCTION_D3D9_IDIRECT3DDEVICE9_PRESENT,     0, nullptr) );
     EXPECT_TRUE(APIInterceptor::is_frame_boundary(APIInterceptor::APIFUNCTION_D3D7_IDIRECTDRAWSURFACE7_FLIP,     0, nullptr) );
     EXPECT_TRUE(APIInterceptor::is_frame_boundary(APIInterceptor::APIFUNCTION_GDI32_SWAPBUFFERS,                 0, nullptr) );
 }
@@ -17,6 +18,7 @@ TEST(FrameBoundary, CallsWhichAlwaysEndAFrame)
 TEST(FrameBoundary, OtherCallsDoNot)
 {
     EXPECT_FALSE(APIInterceptor::is_frame_boundary(APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DSWAPCHAIN8_PRESENT,       0, nullptr) ); /* additional swap chains */
+    EXPECT_FALSE(APIInterceptor::is_frame_boundary(APIInterceptor::APIFUNCTION_D3D9_IDIRECT3DSWAPCHAIN9_PRESENT,       0, nullptr) );
     EXPECT_FALSE(APIInterceptor::is_frame_boundary(APIInterceptor::APIFUNCTION_D3D7_IDIRECT3DDEVICE7_ENDSCENE,         0, nullptr) );
     EXPECT_FALSE(APIInterceptor::is_frame_boundary(APIInterceptor::APIFUNCTION_D3D7_IDIRECT3DDEVICE7_SETRENDERSTATE,   0, nullptr) );
 }

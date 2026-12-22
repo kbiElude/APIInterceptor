@@ -110,6 +110,37 @@ namespace Interception
 
                 return result;
             }
+
+            /* The number of the arguments of the signature. 0 if there is none. */
+            template<typename ArgumentInfo>
+            uint32_t get_n_arguments(const SignatureEntry<ArgumentInfo>* in_signature_entry_ptr)
+            {
+                uint32_t result = 0;
+
+                if (in_signature_entry_ptr != nullptr)
+                {
+                    result = static_cast<uint32_t>(in_signature_entry_ptr->get_argument_info_vec_func_ptr().size() );
+                }
+
+                return result;
+            }
+
+            /* The description of the returned value. Returns false if there is no signature. */
+            template<typename ArgumentInfo>
+            bool get_return_info(const SignatureEntry<ArgumentInfo>* in_signature_entry_ptr,
+                                 ArgumentInfo*                       out_return_info_ptr)
+            {
+                bool result = false;
+
+                if (in_signature_entry_ptr != nullptr)
+                {
+                    *out_return_info_ptr = in_signature_entry_ptr->get_return_info_func_ptr();
+
+                    result = true;
+                }
+
+                return result;
+            }
         }
     }
 }

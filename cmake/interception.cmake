@@ -64,6 +64,11 @@ if (APIINTERCEPTOR_BUILD_INTERCEPTOR)
     file(GLOB D3D8Sources CONFIGURE_DEPENDS  "${APIInterceptor_SOURCE_DIR}/src/interception/hooks/D3D8/*.cpp"
                            "${APIInterceptor_SOURCE_DIR}/src/interception/hooks/D3D8/entrypoints/*.cpp")
 
+    file(GLOB D3D9Includes CONFIGURE_DEPENDS "${APIInterceptor_SOURCE_DIR}/include/interception/hooks/D3D9/*.h"
+                           "${APIInterceptor_SOURCE_DIR}/include/interception/hooks/D3D9/*.inl")
+    file(GLOB D3D9Sources CONFIGURE_DEPENDS  "${APIInterceptor_SOURCE_DIR}/src/interception/hooks/D3D9/*.cpp"
+                           "${APIInterceptor_SOURCE_DIR}/src/interception/hooks/D3D9/entrypoints/*.cpp")
+
     # What the libraries of Direct3D 8 and 9 have in common.
     file(GLOB D3DUtilsIncludes CONFIGURE_DEPENDS "${APIInterceptor_SOURCE_DIR}/include/interception/core/D3DUtils/*.h")
     file(GLOB D3DUtilsSources CONFIGURE_DEPENDS  "${APIInterceptor_SOURCE_DIR}/src/interception/core/D3DUtils/*.cpp")
@@ -79,7 +84,15 @@ if (APIINTERCEPTOR_BUILD_INTERCEPTOR)
                                  ${D3D8UtilsSources})
     target_link_libraries(D3D8Utils PUBLIC D3DUtils)
 
-    # What the hooks of the COM-based APIs (D3D7, D3D8) have in common.
+    file(GLOB D3D9UtilsIncludes CONFIGURE_DEPENDS "${APIInterceptor_SOURCE_DIR}/include/interception/core/D3D9Utils/*.h")
+    file(GLOB D3D9UtilsSources CONFIGURE_DEPENDS  "${APIInterceptor_SOURCE_DIR}/src/interception/core/D3D9Utils/*.cpp")
+
+    add_library(D3D9Utils STATIC ${D3D9Includes}
+                                 ${D3D9UtilsIncludes}
+                                 ${D3D9UtilsSources})
+    target_link_libraries(D3D9Utils PUBLIC D3DUtils)
+
+    # What the hooks of the COM-based APIs (D3D7, D3D8, D3D9) have in common.
     file(GLOB HooksCommonIncludes CONFIGURE_DEPENDS "${APIInterceptor_SOURCE_DIR}/include/interception/hooks/common/*.h"
                                   "${APIInterceptor_SOURCE_DIR}/include/interception/hooks/common/*.inl")
     file(GLOB HooksCommonSources CONFIGURE_DEPENDS  "${APIInterceptor_SOURCE_DIR}/src/interception/hooks/common/*.cpp")
@@ -95,6 +108,12 @@ if (APIINTERCEPTOR_BUILD_INTERCEPTOR)
                                       ${D3D8Sources})
     add_dependencies     (D3D8 D3D8Utils HooksCommon Kernel32)
     target_link_libraries(D3D8 D3D8Utils HooksCommon Kernel32)
+
+    add_library          (D3D9 STATIC ${CommonIncludes}
+                                      ${D3D9Includes}
+                                      ${D3D9Sources})
+    add_dependencies     (D3D9 D3D9Utils HooksCommon Kernel32)
+    target_link_libraries(D3D9 D3D9Utils HooksCommon Kernel32)
 
     add_library          (D3D7 STATIC ${CommonIncludes}
                                       ${D3D7Includes}
@@ -142,6 +161,9 @@ if (APIINTERCEPTOR_BUILD_INTERCEPTOR)
     add_dependencies     (APIInterceptor D3D8)
     target_link_libraries(APIInterceptor D3D8)
 
+    add_dependencies     (APIInterceptor D3D9)
+    target_link_libraries(APIInterceptor D3D9)
+
     add_dependencies     (APIInterceptor GDI32)
     target_link_libraries(APIInterceptor GDI32)
 
@@ -165,6 +187,10 @@ if (APIINTERCEPTOR_BUILD_INTERCEPTOR)
     source_group ("D3D8 source files"        FILES ${D3D8Sources})
     source_group ("D3D8 Utils include files" FILES ${D3D8UtilsIncludes})
     source_group ("D3D8 Utils source files"  FILES ${D3D8UtilsSources})
+    source_group ("D3D9 include files"       FILES ${D3D9Includes})
+    source_group ("D3D9 source files"        FILES ${D3D9Sources})
+    source_group ("D3D9 Utils include files" FILES ${D3D9UtilsIncludes})
+    source_group ("D3D9 Utils source files"  FILES ${D3D9UtilsSources})
     source_group ("D3D Utils include files"  FILES ${D3DUtilsIncludes})
     source_group ("D3D Utils source files"   FILES ${D3DUtilsSources})
     source_group ("GDI32 include files"      FILES ${GDI32Includes})

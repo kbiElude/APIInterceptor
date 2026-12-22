@@ -2,7 +2,7 @@
  *
  * This code is licensed under MIT license (see LICENSE.txt for details)
  *
- * What the decoders of the APIs of Direct3D 7 and 8 do alike when they print an argument: look at the type of the argument, and format it if it
+ * What the decoders of the APIs of Direct3D 7, 8 and 9 do alike when they print an argument: look at the type of the argument, and format it if it
  * is what the kind of the argument says. Which kinds there are, and what each is formatted as, is each decoder's; this is the checking and the
  * handing over of the value.
  */

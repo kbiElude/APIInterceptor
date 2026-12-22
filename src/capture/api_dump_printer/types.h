@@ -64,6 +64,7 @@ namespace Capture
         enum class SharedNameTable
         {
             BACK_BUFFER_TYPE,
+            BASIS_TYPE,
             BLEND,
             BLEND_OP,
             CMP_FUNC,
@@ -76,6 +77,7 @@ namespace Capture
             LIGHT_TYPE,
             MATERIAL_COLOR_SOURCE,
             MULTI_SAMPLE_TYPE,
+            ORDER_TYPE,
             POOL,
             PRIMITIVE_TYPE,
             RESOURCE_TYPE,
@@ -84,6 +86,7 @@ namespace Capture
             STENCIL_OP,
             TEXTURE_ADDRESS,
             TEXTURE_ARGUMENT,
+            TEXTURE_FILTER_TYPE,
             TEXTURE_OP,
             TRANSFORM_STATE_TYPE,
             Z_BUFFER_TYPE

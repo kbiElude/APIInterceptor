@@ -2,12 +2,11 @@
  *
  * This code is licensed under MIT license (see LICENSE.txt for details)
  *
- * The names of the enums which Direct3D 7 and 8 have the same, with the same values.
+ * The names of the enums which Direct3D 7, 8 and 9 have the same, with the same values. A few values are of one version only.
  */
 #ifndef APIDUMPPRINTER_SHARED_NAMES_H
 #define APIDUMPPRINTER_SHARED_NAMES_H
 
-#include "types.h"
 #include "types.h"
 
 namespace Capture
