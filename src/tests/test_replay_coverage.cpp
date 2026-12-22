@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 #include "d3d7_call_executor.h"
 #include "d3d8_call_executor.h"
+#include "d3d9_call_executor.h"
 #include "gl_call_executor.h"
 #include "null_call_executor.h"
 #include "object_remapper.h"
@@ -165,6 +166,7 @@ TEST(CallSupport, TheExecutorsSayWhatTheyReplayLeaveOutAndFailOn)
     Replay::ReplayEngineDLL::ObjectRemapper remapper;
     Replay::ReplayEngineDLL::D3D7CallExecutor d3d7_executor(&remapper);
     Replay::ReplayEngineDLL::D3D8CallExecutor d3d8_executor(&remapper);
+    Replay::ReplayEngineDLL::D3D9CallExecutor d3d9_executor(&remapper);
     Replay::ReplayEngineDLL::GLCallExecutor   gl_executor  (&remapper);
     Replay::ReplayEngineDLL::NullCallExecutor null_executor;
     Replay::ReplayEngineDLL::Win32CallExecutor win32_executor(&remapper,
@@ -178,6 +180,10 @@ TEST(CallSupport, TheExecutorsSayWhatTheyReplayLeaveOutAndFailOn)
               Replay::ReplayEngineDLL::CallSupport::SKIPPED);
     EXPECT_EQ(d3d8_executor.get_call_support(APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_PRESENT),
               Replay::ReplayEngineDLL::CallSupport::REPLAYED);
+    EXPECT_EQ(d3d9_executor.get_call_support(APIInterceptor::APIFUNCTION_D3D9_IDIRECT3DDEVICE9_PRESENT),
+              Replay::ReplayEngineDLL::CallSupport::REPLAYED);
+    EXPECT_EQ(d3d9_executor.get_call_support(APIInterceptor::APIFUNCTION_D3D9_IDIRECT3DQUERY9_GETDATA),
+              Replay::ReplayEngineDLL::CallSupport::SKIPPED);
     EXPECT_EQ(gl_executor.get_call_support(APIInterceptor::APIFUNCTION_GL_GLACCUM),
               Replay::ReplayEngineDLL::CallSupport::REPLAYED);
     EXPECT_EQ(gl_executor.get_call_support(APIInterceptor::APIFUNCTION_GDI32_SWAPBUFFERS),

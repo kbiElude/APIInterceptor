@@ -18,6 +18,9 @@ namespace Replay
         public:
             virtual ~ID3DReplayApi() = default;
 
+            /* True if the calls of a process of another pointer size can be replayed, too. */
+            virtual bool can_replay_other_pointer_size() const = 0;
+
             /* As it is called in messages, e.g. "D3D8". */
             virtual const char* get_api_name_ptr() const = 0;
 
@@ -31,6 +34,9 @@ namespace Replay
             virtual const std::vector<D3DLockSpec>&      get_lock_spec_vec     () const = 0;
             virtual const wchar_t*                       get_module_name_ptr   () const = 0;
             virtual ObjectKind                           get_object_kind       () const = 0;
+
+            /* The method that resets a device: what the replay keeps on the device has to go before it. */
+            virtual APIInterceptor::APIFunction get_reset_function() const = 0;
 
             /* The methods that lock a surface, and unlock it: both are in the lock specs. */
             virtual APIInterceptor::APIFunction get_surface_lock_function  () const = 0;

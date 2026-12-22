@@ -275,16 +275,6 @@ namespace Interception
                 #include "interception/hooks/D3D8/d3d8_methods.inl"
                 #undef D3D8_METHOD
             };
-
-            /* Flags. */
-            const DWORD D3DPRESENT_INTERVAL_DEFAULT   = 0x00000000;
-            const DWORD D3DPRESENT_INTERVAL_ONE       = 0x00000001;
-            const DWORD D3DPRESENT_INTERVAL_TWO       = 0x00000002;
-            const DWORD D3DPRESENT_INTERVAL_THREE     = 0x00000004;
-            const DWORD D3DPRESENT_INTERVAL_FOUR      = 0x00000008;
-            const DWORD D3DPRESENT_INTERVAL_IMMEDIATE = 0x80000000;
-
-            const DWORD D3DPRESENTFLAG_LOCKABLE_BACKBUFFER = 0x00000001;
         }
     }
 }

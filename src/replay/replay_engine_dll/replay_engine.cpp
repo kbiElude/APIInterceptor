@@ -4,6 +4,7 @@
  */
 #include "d3d7_call_executor.h"
 #include "d3d8_call_executor.h"
+#include "d3d9_call_executor.h"
 #include "gl_call_executor.h"
 #include "null_call_executor.h"
 #include "replay_engine.h"
@@ -50,6 +51,8 @@ Replay::ReplayEngineDLL::ReplayEngine::ReplayEngine()
                     std::make_shared<D3D7CallExecutor>(&m_remapper) );
     m_executors.add(Capture::APIDumpLoader::APIGroup::D3D8,
                     std::make_shared<D3D8CallExecutor>(&m_remapper) );
+    m_executors.add(Capture::APIDumpLoader::APIGroup::D3D9,
+                    std::make_shared<D3D9CallExecutor>(&m_remapper) );
     m_executors.add(Capture::APIDumpLoader::APIGroup::GL,
                     std::make_shared<GLCallExecutor>(&m_remapper) );
 }

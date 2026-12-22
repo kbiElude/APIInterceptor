@@ -16,6 +16,11 @@ Replay::ReplayEngineDLL::D3DReplayContext::D3DReplayContext(ObjectRemapper*     
     /* Stub */
 }
 
+void Replay::ReplayEngineDLL::D3DReplayContext::add_reference(void* in_live_object_ptr)
+{
+    m_live_objects.add(in_live_object_ptr);
+}
+
 void Replay::ReplayEngineDLL::D3DReplayContext::begin_call(const Capture::APIDumpLoader::DumpedAPICall* in_call_ptr,
                                                            const IChunkSource*                          in_chunk_source_ptr,
                                                            const size_t&                                in_n_head_arguments)
@@ -213,23 +218,29 @@ void Replay::ReplayEngineDLL::D3DReplayContext::register_object(const uint64_t& 
 
 void Replay::ReplayEngineDLL::D3DReplayContext::release_all_objects()
 {
-    constexpr size_t MAX_N_RELEASES_PER_OBJECT = 4096; /* sanity limit */
-
-    /* The device is the first one to be created, so it is the last one to go. */
+    /* The device is the first one to be created, so it is the last one to go. Only the application's own references are given back: a surface
+     * of a texture shares its count with the texture, so releasing it until nothing is left would destroy the texture, too.
+     */
     for (void* const object_ptr : m_live_objects.get_newest_first_vec() )
     {
-        size_t n_release = 0;
+        const uint32_t n_references = m_live_objects.get_n_references(object_ptr);
 
-        while (n_release                                  < MAX_N_RELEASES_PER_OBJECT &&
-               APIInterceptor::release_object(object_ptr) > 0)
+        for (uint32_t n_reference = 0;
+                      n_reference < n_references;
+                    ++n_reference)
         {
-            ++n_release;
+            APIInterceptor::release_object(object_ptr);
         }
     }
 
     m_device_ptr = nullptr;
 
     m_live_objects.clear();
+}
+
+void Replay::ReplayEngineDLL::D3DReplayContext::release_reference(void* in_live_object_ptr)
+{
+    m_live_objects.release(in_live_object_ptr);
 }
 
 void Replay::ReplayEngineDLL::D3DReplayContext::set_device_from_argument(const size_t& in_n_argument)

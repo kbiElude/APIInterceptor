@@ -57,6 +57,32 @@ TEST(LiveObjectList, ARemovedObjectIsGoneAndOneAddedAfterItIsNewest)
     EXPECT_TRUE(list.get_newest_first_vec().empty() );
 }
 
+TEST(LiveObjectList, AnObjectLeavesWithItsLastReference)
+{
+    Replay::ReplayEngineDLL::LiveObjectList list;
+    int                                       a = 0;
+
+    list.add(&a);
+    list.add(&a);
+
+    EXPECT_EQ(list.get_n_references(&a),
+              2u);
+
+    list.release(&a);
+
+    EXPECT_EQ(list.get_n_references(&a),
+              1u);
+    EXPECT_EQ(list.get_newest_first_vec(),
+              (std::vector<void*>{&a}) );
+
+    list.release(&a);
+    list.release(&a);
+
+    EXPECT_EQ(list.get_n_references(&a),
+              0u);
+    EXPECT_TRUE(list.get_newest_first_vec().empty() );
+}
+
 TEST(LiveObjectList, ManyObjectsAreAddedAndRemovedWithoutAScan)
 {
     constexpr size_t N_OBJECTS = 20000;

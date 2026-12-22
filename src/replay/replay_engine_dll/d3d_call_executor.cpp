@@ -27,6 +27,12 @@ void Replay::ReplayEngineDLL::D3DCallExecutor::add_method(const APIInterceptor::
                                                           const size_t&                      in_n_head_arguments)
 {
     if (::strcmp(in_method_name_ptr,
+                 "AddRef") == 0)
+    {
+        m_add_reference_function_set.insert(in_function);
+    }
+    else
+    if (::strcmp(in_method_name_ptr,
                  "Release") == 0)
     {
         m_release_function_set.insert(in_function);
@@ -35,6 +41,22 @@ void Replay::ReplayEngineDLL::D3DCallExecutor::add_method(const APIInterceptor::
     {
         m_invoker_map[in_function] = {in_invoke_func_ptr, in_n_head_arguments};
     }
+}
+
+bool Replay::ReplayEngineDLL::D3DCallExecutor::add_reference(const Capture::APIDumpLoader::DumpedAPICall& in_call)
+{
+    std::string error;
+    void*       object_ptr = nullptr;
+
+    if (m_context.get_live_object(in_call.arg_in_vec.at(0),
+                                 &object_ptr,
+                                 &error) )
+    {
+        APIInterceptor::add_object_reference(object_ptr);
+        m_context.add_reference             (object_ptr);
+    }
+
+    return true;
 }
 
 void Replay::ReplayEngineDLL::D3DCallExecutor::close_back_buffer_image(BackBufferImage* inout_image_ptr)
@@ -109,10 +131,13 @@ bool Replay::ReplayEngineDLL::D3DCallExecutor::execute(const Capture::APIDumpLoa
 {
     constexpr size_t CREATE_DEVICE_ARGUMENT = 6; /* ppReturnedDeviceInterface follows the object and 5 parameters */
 
-    const auto invoker_iterator = m_invoker_map.find(in_call.func);
-    bool       result           = false;
+    const auto     invoker_iterator = m_invoker_map.find                 (in_call.func);
+    const uint32_t pointer_n_bytes  = in_chunk_source.get_pointer_n_bytes();
+    const bool     is_replayable    = (pointer_n_bytes == sizeof(void*)            ||
+                                       m_api_ptr->can_replay_other_pointer_size() );
+    bool           result           = false;
 
-    if (in_chunk_source.get_pointer_n_bytes() != sizeof(void*) )
+    if (is_replayable == false)
     {
         *out_error_ptr = "The workload was dumped by a process of another pointer size: use the player of that size for " + m_context.get_api_name() + ".";
 
@@ -127,7 +152,14 @@ bool Replay::ReplayEngineDLL::D3DCallExecutor::execute(const Capture::APIDumpLoa
         goto end;
     }
 
-    /* Release is shared by all the interfaces, and tells when an object is gone. */
+    /* AddRef and Release are shared by all the interfaces; the latter tells when an object is gone. */
+    if (m_add_reference_function_set.find(in_call.func) != m_add_reference_function_set.end() )
+    {
+        result = add_reference(in_call);
+
+        goto end;
+    }
+
     if (m_release_function_set.find(in_call.func) != m_release_function_set.end() )
     {
         result = release(in_call);
@@ -158,6 +190,11 @@ bool Replay::ReplayEngineDLL::D3DCallExecutor::execute(const Capture::APIDumpLoa
         goto end;
     }
 
+    if (in_call.func == m_api_ptr->get_reset_function() )
+    {
+        release_device_objects();
+    }
+
     result = invoker_iterator->second.invoke_func_ptr(&m_context,
                                                       out_error_ptr);
 
@@ -182,7 +219,8 @@ Replay::ReplayEngineDLL::CallSupport Replay::ReplayEngineDLL::D3DCallExecutor::g
         goto end;
     }
 
-    if (m_release_function_set.find(in_function) != m_release_function_set.end() )
+    if (m_add_reference_function_set.find(in_function) != m_add_reference_function_set.end() ||
+        m_release_function_set.find      (in_function) != m_release_function_set.end      () )
     {
         result = CallSupport::REPLAYED;
 
@@ -231,6 +269,50 @@ Replay::ReplayEngineDLL::ExecutionClass Replay::ReplayEngineDLL::D3DCallExecutor
     result = get_method_execution_class(in_call.func);
 
 end:
+    return result;
+}
+
+bool Replay::ReplayEngineDLL::D3DCallExecutor::is_ignored_method(const char* in_method_name_ptr)
+{
+    static const char* const IGNORED_METHOD_NAME_ARRAY[] =
+    {
+        "FreePrivateData",
+        "GetClipPlane",
+        "GetData",
+        "GetDC",
+        "GetDeclaration",
+        "GetFunction",
+        "GetInfo",
+        "GetPaletteEntries",
+        "GetPixelShaderConstant",
+        "GetPixelShaderConstantB",
+        "GetPixelShaderConstantF",
+        "GetPixelShaderConstantI",
+        "GetPixelShaderFunction",
+        "GetPrivateData",
+        "GetVertexShaderConstant",
+        "GetVertexShaderConstantB",
+        "GetVertexShaderConstantF",
+        "GetVertexShaderConstantI",
+        "GetVertexShaderDeclaration",
+        "GetVertexShaderFunction",
+        "RegisterSoftwareDevice",
+        "ReleaseDC",
+        "SetPrivateData",
+    };
+    bool result = false;
+
+    for (const auto name_ptr : IGNORED_METHOD_NAME_ARRAY)
+    {
+        if (::strcmp(name_ptr,
+                     in_method_name_ptr) == 0)
+        {
+            result = true;
+
+            break;
+        }
+    }
+
     return result;
 }
 
@@ -401,10 +483,10 @@ bool Replay::ReplayEngineDLL::D3DCallExecutor::release(const Capture::APIDumpLoa
                                  &object_ptr,
                                  &error) )
     {
-        /* The scratch surface keeps the device alive. */
+        /* The replay's own objects keep the device alive. */
         if (object_ptr == m_context.get_device_ptr() )
         {
-            release_scratch_surface();
+            release_device_objects();
         }
 
         const unsigned long n_references = APIInterceptor::release_object(object_ptr);
@@ -413,9 +495,18 @@ bool Replay::ReplayEngineDLL::D3DCallExecutor::release(const Capture::APIDumpLoa
         {
             m_context.forget_object(in_call.arg_in_vec.at(0).get_ptr_as_u64() );
         }
+        else
+        {
+            m_context.release_reference(object_ptr);
+        }
     }
 
     return true;
+}
+
+void Replay::ReplayEngineDLL::D3DCallExecutor::release_device_objects()
+{
+    release_scratch_surface();
 }
 
 void Replay::ReplayEngineDLL::D3DCallExecutor::release_scratch_surface()
@@ -433,7 +524,7 @@ void Replay::ReplayEngineDLL::D3DCallExecutor::release_scratch_surface()
 
 void Replay::ReplayEngineDLL::D3DCallExecutor::reset()
 {
-    release_scratch_surface      ();
+    release_device_objects       ();
     m_lock_replayer.reset        ();
     m_context.release_all_objects();
 }

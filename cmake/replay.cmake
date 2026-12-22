@@ -1,5 +1,5 @@
 # The replayer and the programs which play a workload.
-# The replayer needs the D3D8 description of the interceptor (D3D8Utils).
+# The replayer needs the descriptions of D3D8 and D3D9 of the interceptor (D3D8Utils, D3D9Utils).
 if (APIINTERCEPTOR_BUILD_INTERCEPTOR AND APIINTERCEPTOR_BUILD_LIBS)
     file(GLOB ReplayEngineDLLIncludes CONFIGURE_DEPENDS "${APIInterceptor_SOURCE_DIR}/include/replay/replay_engine_dll/*.h")
     file(GLOB ReplayEngineCoreSources CONFIGURE_DEPENDS "${APIInterceptor_SOURCE_DIR}/src/replay/replay_engine_dll/*.cpp"
@@ -12,7 +12,7 @@ if (APIINTERCEPTOR_BUILD_INTERCEPTOR AND APIINTERCEPTOR_BUILD_LIBS)
     add_library(ReplayEngineCore STATIC ${ReplayEngineDLLIncludes} ${ReplayEngineCoreSources})
 
     target_include_directories(ReplayEngineCore PUBLIC "${APIInterceptor_SOURCE_DIR}/src/replay/replay_engine_dll")
-    target_link_libraries     (ReplayEngineCore PUBLIC APIDumpLoader D3D7Utils D3D8Utils gdi32 opengl32 user32 winmm)
+    target_link_libraries     (ReplayEngineCore PUBLIC APIDumpLoader D3D7Utils D3D8Utils D3D9Utils gdi32 opengl32 user32 winmm)
 
     add_library(ReplayEngineDLL SHARED ${ReplayEngineDLLIncludes} "${APIInterceptor_SOURCE_DIR}/src/replay/replay_engine_dll/entrypoints.cpp")
 

@@ -5,7 +5,7 @@
 #ifndef REPLAYENGINEDLL_D3D8_REPLAY_TRAITS_H
 #define REPLAYENGINEDLL_D3D8_REPLAY_TRAITS_H
 
-#include "d3d_replay_context.h"
+#include "d3d_replay_traits.h"
 #include "interception/core/D3D8Utils/types.h"
 
 namespace Replay
@@ -13,18 +13,12 @@ namespace Replay
     namespace ReplayEngineDLL
     {
         /* How the arguments of the Direct3D 8 methods are restored (see d3d_argument_restorer.h). */
-        struct D3D8ReplayTraits
+        struct D3D8ReplayTraits : public D3DReplayTraits
         {
             template<typename T> using ArgumentCategoryOf = Interception::Core::D3D8Utils::ArgumentCategoryOf<T>;
             template<typename S> using StructTraits       = Interception::Core::D3D8Utils::StructTraits<S>;
 
-            template<typename S>
-            static void fix_structure(S*                inout_value_ptr,
-                                      D3DReplayContext* in_context_ptr)
-            {
-                (void) inout_value_ptr;
-                (void) in_context_ptr;
-            }
+            using D3DReplayTraits::fix_structure;
 
             /* The device is created on a window of the replay, and in a window: the replay is not meant to take over the screen. */
             static void fix_structure(Interception::Hooks::D3D8::D3DPRESENT_PARAMETERS* inout_value_ptr,

@@ -9,7 +9,6 @@
 #include "d3d8_replay_traits.h"
 #include "d3d_replay_invoker.h"
 #include "interception/hooks/D3D8/types.h"
-#include <string.h>
 
 Replay::ReplayEngineDLL::D3D8CallExecutor::D3D8CallExecutor(ObjectRemapper* in_remapper_ptr)
     :D3DCallExecutor    (in_remapper_ptr,
@@ -107,40 +106,15 @@ Replay::ReplayEngineDLL::ExecutionClass Replay::ReplayEngineDLL::D3D8CallExecuto
 
     switch (in_function)
     {
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_BEGINSCENE:
+        #define D3D_DEVICE_METHOD(METHOD) case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_##METHOD:
+        #include "d3d_every_time_methods.inl"
+        #undef D3D_DEVICE_METHOD
+
         case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_CAPTURESTATEBLOCK:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_CLEAR:
         case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_COPYRECTS:
         case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_APPLYSTATEBLOCK:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_DRAWINDEXEDPRIMITIVE:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_DRAWINDEXEDPRIMITIVEUP:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_DRAWPRIMITIVE:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_DRAWPRIMITIVEUP:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_DRAWRECTPATCH:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_DRAWTRIPATCH:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_ENDSCENE:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_LIGHTENABLE:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_MULTIPLYTRANSFORM:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_PROCESSVERTICES:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETCLIPPLANE:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETCLIPSTATUS:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETCURRENTTEXTUREPALETTE:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETINDICES:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETLIGHT:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETMATERIAL:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETPALETTEENTRIES:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETPIXELSHADER:
         case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETPIXELSHADERCONSTANT:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETRENDERSTATE:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETRENDERTARGET:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETSTREAMSOURCE:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETTEXTURE:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETTEXTURESTAGESTATE:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETTRANSFORM:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETVERTEXSHADER:
         case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETVERTEXSHADERCONSTANT:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETVIEWPORT:
-        case APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_UPDATETEXTURE:
         {
             result = ExecutionClass::EVERY_TIME;
 
@@ -168,44 +142,22 @@ Replay::ReplayEngineDLL::ExecutionClass Replay::ReplayEngineDLL::D3D8CallExecuto
     return result;
 }
 
-bool Replay::ReplayEngineDLL::D3D8CallExecutor::is_ignored_method(const char* in_method_name_ptr)
+void Replay::ReplayEngineDLL::D3D8CallExecutor::release_device_objects()
 {
-    static const char* const IGNORED_METHOD_NAME_ARRAY[] =
-    {
-        "FreePrivateData",
-        "GetClipPlane",
-        "GetInfo",
-        "GetPaletteEntries",
-        "GetPixelShaderConstant",
-        "GetPixelShaderFunction",
-        "GetPrivateData",
-        "GetVertexShaderConstant",
-        "GetVertexShaderDeclaration",
-        "GetVertexShaderFunction",
-        "RegisterSoftwareDevice",
-        "SetPrivateData",
-    };
-    bool result = false;
+    void* const device_ptr = get_context().get_device_ptr();
 
-    for (const auto name_ptr : IGNORED_METHOD_NAME_ARRAY)
+    if (device_ptr          != nullptr &&
+        m_state_block_token != 0)
     {
-        if (::strcmp(name_ptr,
-                     in_method_name_ptr) == 0)
-        {
-            result = true;
+        void** const vtable_ptr = APIInterceptor::get_vtable_ptr(device_ptr);
 
-            break;
-        }
+        APIInterceptor::get_method_ptr<Interception::Hooks::D3D8::PFN_IDIRECT3DDEVICE8_DELETESTATEBLOCK>(vtable_ptr, Interception::Hooks::D3D8::VTABLE_INDEX_IDIRECT3DDEVICE8_DELETESTATEBLOCK)(static_cast<Interception::Hooks::D3D8::IDirect3DDevice8*>(device_ptr),
+                                                                                                                                                                                                m_state_block_token);
     }
 
-    return result;
-}
-
-void Replay::ReplayEngineDLL::D3D8CallExecutor::reset()
-{
     m_state_block_token = 0;
 
-    D3DCallExecutor::reset();
+    D3DCallExecutor::release_device_objects();
 }
 
 void Replay::ReplayEngineDLL::D3D8CallExecutor::restore_state()

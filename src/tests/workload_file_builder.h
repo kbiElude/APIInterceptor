@@ -26,6 +26,11 @@ namespace Tests
         static constexpr uint32_t THREAD_ID           = 7;
         static constexpr uint64_t TIMESTAMP_BASE      = 1000;            /* a call with argument N is stamped TIMESTAMP_BASE + N */
 
+        /* One segment of a call of each function, dumped by a process of the pointer size. */
+        static void build_calls(std::vector<uint8_t>*                           out_u8_vec_ptr,
+                                const std::vector<APIInterceptor::APIFunction>& in_function_vec,
+                                const uint32_t&                                 in_pointer_n_bytes);
+
         /* One segment of 3 frames, one call in each followed by a SwapBuffers call, and 4 data chunks (of 1 to 4 bytes, all of the value of their
          * number plus 1). The call of frame N refers to chunk N, a second call of frame 1 refers to chunk 0 too, and no call refers to chunk 3.
          */
@@ -104,7 +109,8 @@ namespace Tests
                                                const std::vector<uint8_t>&                             in_data_u8_vec);
         static void append_compressed_segment (std::vector<uint8_t>*                                   inout_u8_vec_ptr,
                                                const std::vector<uint8_t>&                             in_segment_u8_vec);
-        static void append_file_header        (std::vector<uint8_t>*                                   inout_u8_vec_ptr);
+        static void append_file_header        (std::vector<uint8_t>*                                   inout_u8_vec_ptr,
+                                               const uint32_t&                                         in_pointer_n_bytes = uint32_t(POINTER_N_BYTES) );
         static void append_header             (std::vector<uint8_t>*                                   inout_u8_vec_ptr,
                                                const uint32_t&                                         in_n_api_calls,
                                                const uint32_t&                                         in_n_data_chunks,

@@ -2,7 +2,7 @@
 
 A library that hooks the graphics API calls of a Windows program and stores them, with their data, in **workload files**. Projects link it to capture a program, to read what was captured, and to build on both.
 
-DirectDraw 7 with Direct3D 7, and Direct3D 8, have the deepest sets of hooks: the printer decodes their arguments and the replay engine plays their calls again. Direct3D 9 is captured and printed. OpenGL and the Win32 windowing calls (WGL, GDI32, User32) are covered too, and the code is arranged for more.
+DirectDraw 7 with Direct3D 7, Direct3D 8, and Direct3D 9, have the deepest sets of hooks: the printer decodes their arguments and the replay engine plays their calls again. OpenGL and the Win32 windowing calls (WGL, GDI32, User32) are covered too, and the code is arranged for more.
 
 **Documentation: [docs/index.html](docs/index.html)** (open it in a browser; the pages are plain HTML and link to each other).
 

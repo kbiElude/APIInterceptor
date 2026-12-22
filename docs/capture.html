@@ -54,9 +54,21 @@
 <tr><td><code>ReplayPlayer</code></td><td>Plays a workload again in a window, with the replay engine, without the program.</td></tr>
 </table>
 
-<h2>The replay engine</h2>
+<h2 id="replay">The replay engine</h2>
 <p><code>ReplayEngineCore</code> (a static library; <code>ReplayEngineDLL</code> is a thin shell around it) reads calls from a workload (in segments if it is large; see <code>WorkloadReader</code>) and executes each through an <code>ICallExecutor</code>, one after the other. Observers (<code>IReplayObserver</code>) hear about frames, errors and windows. It does not pace the frames: it is there to show that a capture holds what a program needs, not to show it at the speed of the program.</p>
-<div class="note">Each API has an executor of its own, registered by its API group: today Direct3D 7 and 8, OpenGL and the Win32 windowing calls (GDI32, User32, WGL), and another API is added with its own. There is no translation of one API to another. The Direct3D 7 executor replays a program in a window, whatever it did: the primary surface shows the window, the back buffer of a flipping chain is a surface of the replay, and a flip is a blit of it to the window. A call the executor has no code for fails the replay, rather than draw something wrong.</div>
+<div class="note">Each API has an executor of its own, registered by its API group: Direct3D 7, 8 and 9, OpenGL and the Win32 windowing calls (GDI32, User32, WGL), and another API is added with its own. There is no translation of one API to another. The Direct3D 7 executor replays a program in a window, whatever it did: the primary surface shows the window, the back buffer of a flipping chain is a surface of the replay, and a flip is a blit of it to the window. A call the executor has no code for fails the replay, rather than draw something wrong.</div>
+
+<h3>Direct3D 8 and 9</h3>
+<p>The two versions share most of their replay. <code>D3DCallExecutor</code> does what is the same, and a version adds the rest:</p>
+<table>
+<tr><th>Part</th><th>What it holds</th></tr>
+<tr><td><code>D3DCallExecutor</code></td><td>Creates the API and the device, keeps count of the references of the application, replays locks (<code>D3DLockReplayer</code>), and reads and writes the back buffer. A method is called by its slot, with an invoker that is generated from its type.</td></tr>
+<tr><td><code>D3D8CallExecutor</code>, <code>D3D9CallExecutor</code></td><td>The methods of the version, when each is executed if a frame is played again, how surfaces are copied, and the state block that keeps the state of the device.</td></tr>
+<tr><td><code>D3D8ReplayApi</code>, <code>D3D9ReplayApi</code></td><td>The description of the version: its DLL and functions, which arguments point to data that the dumper stored apart, and which methods lock. What both versions have is in <code>d3d_extra_bindings.inl</code>, <code>d3d_lock_specs.inl</code> and <code>d3d_every_time_methods.inl</code>.</td></tr>
+<tr><td><code>D3D8ReplayTraits</code>, <code>D3D9ReplayTraits</code></td><td>How the parameters of the device change so that it runs in a window. Direct3D 9 keeps the size and the format of the back buffer, and reads the parameters of a process of either pointer size.</td></tr>
+</table>
+<p>Direct3D 9 is replayed in 32 and in 64 bits, whatever the program that was dumped: only one of its structures holds a pointer, and it is converted (<code>D3D9Utils::parse_present_parameters</code>). Direct3D 8 is 32-bit only.</p>
+<p>The shaders, state blocks and vertex declarations of Direct3D 9 are objects and are remapped like all others; Direct3D 8 has numbers for them, which have a remapping of their own. Methods whose data the dumper does not store are left out: private data, the results of queries, and the DC of a surface.</p>
 
 <h3>Playing more than the plain sequence</h3>
 <p>A program that needs more (a frame played twice, the frames at the pace of the dumped process) links <code>ReplayEngineCore</code> and plugs into it, without the engine knowing what it is for:</p>

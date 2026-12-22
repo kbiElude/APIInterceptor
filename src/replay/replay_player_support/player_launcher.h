@@ -12,12 +12,14 @@ namespace Replay
 {
     namespace ReplayPlayerSupport
     {
-        /* Direct3D 7 and 8 are 32-bit only, and so is the OpenGL of a 32-bit application: a workload with their calls is handed from the 64-bit player to the 32-bit one next to it. */
+        /* Direct3D 7 and 8 are 32-bit only, and the OpenGL of a 32-bit application is replayed in 32 bits, too: a workload with their calls is handed from the 64-bit player to the
+         * 32-bit one next to it. The 64-bit player replays Direct3D 9 itself.
+         */
         class PlayerLauncher
         {
         public:
-            /* True if this is the 64-bit player and the workload holds D3D7, D3D8, OpenGL or WGL calls of a 32-bit application. False if the file cannot be read: the replay
-             * reports it.
+            /* True if this is the 64-bit player and the workload holds D3D7, D3D8, OpenGL or WGL calls of a 32-bit application (and does not present with D3D9 before them). False if
+             * the file cannot be read: the replay reports it.
              */
             static bool is_handover_needed(const char* in_workload_path_ptr);
 

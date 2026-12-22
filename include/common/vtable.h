@@ -2,7 +2,7 @@
  *
  * This code is licensed under MIT license (see LICENSE.txt for details)
  *
- * Calling a method of an object of a COM-like API (DirectDraw, Direct3D 7 and 8) through its virtual table, which is what the code that must not
+ * Calling a method of an object of a COM-like API (DirectDraw, Direct3D 7, 8 and 9) through its virtual table, which is what the code that must not
  * be seen by the hooks does, and the code that calls a method by the position of it in the table: the first word of the object is the pointer to
  * the table.
  */
@@ -36,6 +36,19 @@ namespace APIInterceptor
 
         return get_method_ptr<FunctionPointer>(vtable_ptr,
                                                in_vtable_index);
+    }
+
+    /* Takes one more reference to a COM object, and returns how many there are. AddRef() is the second method of every COM interface. */
+    inline unsigned long add_object_reference(void* in_object_ptr)
+    {
+        constexpr uint32_t VTABLE_INDEX_ADD_REF = 1;
+
+        typedef unsigned long (__stdcall* PFNADDREFPROC)(void*);
+
+        const auto add_ref_func_ptr = get_method_ptr<PFNADDREFPROC>(in_object_ptr,
+                                                                    VTABLE_INDEX_ADD_REF);
+
+        return add_ref_func_ptr(in_object_ptr);
     }
 
     /* Gives up a reference to a COM object, and returns how many are left. Release() is the third method of every COM interface. */

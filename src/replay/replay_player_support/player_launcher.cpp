@@ -38,7 +38,8 @@ bool Replay::ReplayPlayerSupport::PlayerLauncher::is_handover_needed(const char*
     constexpr uint32_t N_BYTES_PER_POINTER_X86 = 4;
 
     /* Only a 64-bit player hands over, and only a dump with 32-bit pointers can hold D3D7, D3D8 or OpenGL of a 32-bit application. */
-    bool result = false;
+    bool is_d3d9 = false;
+    bool result  = false;
 
     if (sizeof(void*) != N_BYTES_PER_POINTER_X86)
     {
@@ -50,16 +51,28 @@ bool Replay::ReplayPlayerSupport::PlayerLauncher::is_handover_needed(const char*
             {
                 Capture::APIDumpLoader::Workload workload;
 
-                /* One pass for both APIs: a reader only goes forward, so what the first look has read is gone for the second. */
-                while (result                                   == false &&
+                /* One pass for all the APIs: a reader only goes forward, so what the first look has read is gone for the second. An application that
+                 * presents with D3D9 needs no handover: its workload is not read to the end to find that nothing else is in it.
+                 */
+                while (is_d3d9                                  == false &&
+                       result                                   == false &&
                        reader_ptr->read_next_segment(&workload) )
                 {
                     for (const auto& call : *workload.dumped_api_call_vec_ptr)
                     {
                         const auto group = Capture::APIDumpLoader::get_api_group(call.func);
 
+                        if (call.func == APIInterceptor::APIFUNCTION_D3D9_IDIRECT3DDEVICE9_PRESENT    ||
+                            call.func == APIInterceptor::APIFUNCTION_D3D9_IDIRECT3DSWAPCHAIN9_PRESENT)
+                        {
+                            is_d3d9 = true;
+
+                            break;
+                        }
+
                         if (group == Capture::APIDumpLoader::APIGroup::D3D7 ||
                             group == Capture::APIDumpLoader::APIGroup::D3D8 ||
+
                             group == Capture::APIDumpLoader::APIGroup::GL   ||
                             group == Capture::APIDumpLoader::APIGroup::WGL)
                         {

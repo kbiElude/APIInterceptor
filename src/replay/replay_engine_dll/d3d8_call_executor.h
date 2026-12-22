@@ -17,7 +17,6 @@ namespace Replay
         public:
             D3D8CallExecutor(ObjectRemapper* in_remapper_ptr);
 
-            void reset        () override;
             void restore_state() override;
             void save_state   () override;
 
@@ -32,16 +31,12 @@ namespace Replay
                                                       const D3DResourceSize&             in_size)              override;
             void*          get_back_buffer_ptr       (void*                              in_device_ptr)        override;
             ExecutionClass get_method_execution_class(const APIInterceptor::APIFunction& in_function)    const override;
+            void           release_device_objects    ()                                                        override;
 
 
             static bool copy_surface(void* in_device_ptr,
                                      void* in_source_ptr,
                                      void* in_target_ptr);
-
-            /* The methods whose arguments hold data that the dumper does not store (the data of a private data call, what a
-             * query writes through a pointer to memory of an unknown size): they are not replayed.
-             */
-            static bool is_ignored_method(const char* in_method_name_ptr);
 
 
             DWORD m_state_block_token;

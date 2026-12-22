@@ -117,7 +117,8 @@ void Tests::WorkloadFileBuilder::append_compressed_segment(std::vector<uint8_t>*
     inout_u8_vec_ptr->resize(file_n_bytes + n_bytes);
 }
 
-void Tests::WorkloadFileBuilder::append_file_header(std::vector<uint8_t>* inout_u8_vec_ptr)
+void Tests::WorkloadFileBuilder::append_file_header(std::vector<uint8_t>* inout_u8_vec_ptr,
+                                                    const uint32_t&       in_pointer_n_bytes)
 {
     APIInterceptor::WorkloadFormat::WorkloadFileHeader header = {};
 
@@ -125,7 +126,7 @@ void Tests::WorkloadFileBuilder::append_file_header(std::vector<uint8_t>* inout_
              APIInterceptor::WorkloadFormat::MAGIC,
              sizeof(header.magic_i8vec8) );
 
-    header.pointer_n_bytes = POINTER_N_BYTES;
+    header.pointer_n_bytes = in_pointer_n_bytes;
     header.qpc_frequency   = QPC_FREQUENCY;
     header.version         = APIInterceptor::WorkloadFormat::FILE_VERSION;
 
@@ -205,6 +206,31 @@ void Tests::WorkloadFileBuilder::append_surface(std::vector<uint8_t>*       inou
     append_bytes(inout_u8_vec_ptr,
                  in_data_u8_vec.data(),
                  in_data_u8_vec.size() );
+}
+
+void Tests::WorkloadFileBuilder::build_calls(std::vector<uint8_t>*                           out_u8_vec_ptr,
+                                             const std::vector<APIInterceptor::APIFunction>& in_function_vec,
+                                             const uint32_t&                                 in_pointer_n_bytes)
+{
+    const uint32_t       n_calls        = static_cast<uint32_t>(in_function_vec.size() );
+    std::vector<uint8_t> segment_u8_vec;
+
+    append_file_header(out_u8_vec_ptr,
+                       in_pointer_n_bytes);
+    append_header     (&segment_u8_vec,
+                       n_calls,
+                       0,  /* in_n_data_chunks */
+                       0); /* in_n_surfaces    */
+
+    for (const auto& function : in_function_vec)
+    {
+        append_call(&segment_u8_vec,
+                    0, /* in_u32_argument */
+                    function);
+    }
+
+    append_compressed_segment(out_u8_vec_ptr,
+                              segment_u8_vec);
 }
 
 void Tests::WorkloadFileBuilder::build_chunk_references(std::vector<uint8_t>* out_u8_vec_ptr)

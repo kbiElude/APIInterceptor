@@ -25,6 +25,10 @@ namespace Replay
             D3DReplayContext(ObjectRemapper*      in_remapper_ptr,
                              const ID3DReplayApi* in_api_ptr);
 
+            /* The application has got one more reference to a live object, or given one back. What is left goes in release_all_objects(). */
+            void add_reference    (void* in_live_object_ptr);
+            void release_reference(void* in_live_object_ptr);
+
             /* Starts the call: the expectations of the previous one are gone. */
             void begin_call(const Capture::APIDumpLoader::DumpedAPICall* in_call_ptr,
                             const IChunkSource*                          in_chunk_source_ptr,
@@ -68,7 +72,7 @@ namespace Replay
             void register_object(const uint64_t& in_dumped_value,
                                  void*           in_live_object_ptr);
 
-            /* Releases what is left of the objects, the latest ones first. */
+            /* Gives back the references that are left, those to the latest objects first. */
             void release_all_objects();
 
             /* The object that the output argument stands for, after the call has created it, is the device. */

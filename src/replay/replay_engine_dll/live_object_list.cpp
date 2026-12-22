@@ -14,20 +14,32 @@ Replay::ReplayEngineDLL::LiveObjectList::LiveObjectList()
 
 void Replay::ReplayEngineDLL::LiveObjectList::add(void* in_object_ptr)
 {
-    const auto order_iterator = m_order_map.lower_bound(in_object_ptr);
+    auto entry_iterator = m_entry_map.find(in_object_ptr);
 
-    if (order_iterator        == m_order_map.end() ||
-        order_iterator->first != in_object_ptr)
+    if (entry_iterator == m_entry_map.end() )
     {
-        m_order_map.emplace_hint(order_iterator,
-                                 in_object_ptr,
-                                 m_n_added++);
+        const Entry new_entry = {m_n_added, 0}; /* n_references */
+
+        entry_iterator = m_entry_map.emplace(in_object_ptr,
+                                             new_entry).first;
+
+        ++m_n_added;
     }
+
+    ++entry_iterator->second.n_references;
 }
 
 void Replay::ReplayEngineDLL::LiveObjectList::clear()
 {
-    m_order_map.clear();
+    m_entry_map.clear();
+}
+
+uint32_t Replay::ReplayEngineDLL::LiveObjectList::get_n_references(void* in_object_ptr) const
+{
+    const auto entry_iterator = m_entry_map.find(in_object_ptr);
+
+    return (entry_iterator != m_entry_map.end() ) ? entry_iterator->second.n_references
+                                                  : 0;
 }
 
 std::vector<void*> Replay::ReplayEngineDLL::LiveObjectList::get_newest_first_vec() const
@@ -35,13 +47,13 @@ std::vector<void*> Replay::ReplayEngineDLL::LiveObjectList::get_newest_first_vec
     std::vector<std::pair<uint64_t, void*> > ordered_vec;
     std::vector<void*>                       result_vec;
 
-    ordered_vec.reserve(m_order_map.size() );
-    result_vec.reserve (m_order_map.size() );
+    ordered_vec.reserve(m_entry_map.size() );
+    result_vec.reserve (m_entry_map.size() );
 
-    for (const auto& order_pair : m_order_map)
+    for (const auto& entry_pair : m_entry_map)
     {
-        ordered_vec.push_back({order_pair.second,
-                               order_pair.first});
+        ordered_vec.push_back({entry_pair.second.n_added_before,
+                               entry_pair.first});
     }
 
     const auto is_address_greater_func = [](const std::pair<uint64_t, void*>& in_a,
@@ -62,7 +74,22 @@ std::vector<void*> Replay::ReplayEngineDLL::LiveObjectList::get_newest_first_vec
     return result_vec;
 }
 
+void Replay::ReplayEngineDLL::LiveObjectList::release(void* in_object_ptr)
+{
+    const auto entry_iterator = m_entry_map.find(in_object_ptr);
+
+    if (entry_iterator != m_entry_map.end() )
+    {
+        --entry_iterator->second.n_references;
+
+        if (entry_iterator->second.n_references == 0)
+        {
+            m_entry_map.erase(entry_iterator);
+        }
+    }
+}
+
 void Replay::ReplayEngineDLL::LiveObjectList::remove(void* in_object_ptr)
 {
-    m_order_map.erase(in_object_ptr);
+    m_entry_map.erase(in_object_ptr);
 }

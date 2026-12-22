@@ -78,6 +78,7 @@ namespace Replay
             D3D8_PIXEL_SHADER,
             D3D8_STATE_BLOCK,
             D3D8_VERTEX_SHADER,
+            D3D9_OBJECT,
             DISPLAY_LIST,
             FRAG_DATA_LOCATION,
             FRAMEBUFFER,

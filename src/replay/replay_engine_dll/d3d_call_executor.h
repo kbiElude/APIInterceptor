@@ -46,12 +46,20 @@ namespace Replay
             typedef bool (*InvokeFuncPtr)(D3DReplayContext* in_context_ptr,
                                           std::string*      out_error_ptr);
 
-            /* A method that the replay does (see D3DReplay::Invoker), or Release(), which it does its own way. */
+            /* A method that the replay does (see D3DReplay::Invoker), or AddRef() and Release(), which it does its own way. */
             void                    add_method (const APIInterceptor::APIFunction& in_function,
                                                 const char*                        in_method_name_ptr,
                                                 const InvokeFuncPtr&               in_invoke_func_ptr,
                                                 const size_t&                      in_n_head_arguments);
             const D3DReplayContext& get_context()                                                             const;
+
+            /* Releases what the replay itself has made on the device. A version adds its own objects. */
+            virtual void release_device_objects();
+
+            /* The methods which are not replayed, by their names in all versions: their arguments hold data that the dumper does not store (the data
+             * of a private data call, what a query writes through a pointer to memory of an unknown size, the DC of a surface).
+             */
+            static bool is_ignored_method(const char* in_method_name_ptr);
 
         private:
             /* The replay of a method, and how many arguments the method itself has (the dumper adds some). */
@@ -89,6 +97,7 @@ namespace Replay
             /* When a method is executed which neither locks anything nor releases an object. */
             virtual ExecutionClass get_method_execution_class(const APIInterceptor::APIFunction& in_function) const = 0;
 
+            bool add_reference           (const Capture::APIDumpLoader::DumpedAPICall& in_call);
             void close_back_buffer_image (BackBufferImage*                             inout_image_ptr);
             bool create_api              (const Capture::APIDumpLoader::DumpedAPICall& in_call,
                                           std::string*                                 out_error_ptr);
@@ -100,6 +109,7 @@ namespace Replay
             void unlock_back_buffer_image(BackBufferImage*                             inout_image_ptr);
 
 
+            std::unordered_set<APIInterceptor::APIFunction>                m_add_reference_function_set;
             const ID3DReplayApi*                                           m_api_ptr;
             std::vector<uint8_t>                                           m_capture_u8_vec;
             D3DReplayContext                                               m_context;

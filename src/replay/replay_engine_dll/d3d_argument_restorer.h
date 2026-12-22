@@ -12,6 +12,7 @@
  *   ArgumentCategoryOf<T>                            how an argument is captured
  *   StructTraits<S>                                  is_input_output of a structure
  *   fix_structure(S* inout_value, context_ptr)       changes a structure that the method reads and writes so that it makes sense in the replay
+ *   read_structure(data_ptr, n_bytes, S* out_value)  reads such a structure as it was dumped
  */
 #ifndef REPLAYENGINEDLL_D3D_ARGUMENT_RESTORER_H
 #define REPLAYENGINEDLL_D3D_ARGUMENT_RESTORER_H
@@ -152,14 +153,12 @@ namespace Replay
                         const uint8_t* data_ptr = in_context_ptr->get_chunk_data_ptr(argument_ptr,
                                                                                      &n_bytes);
 
-                        if (n_bytes >= sizeof(StructType) )
+                        m_has_pointer = Traits::read_structure(data_ptr,
+                                                               n_bytes,
+                                                              &m_value);
+
+                        if (m_has_pointer)
                         {
-                            ::memcpy(&m_value,
-                                     data_ptr,
-                                     sizeof(StructType) );
-
-                            m_has_pointer = true;
-
                             Traits::fix_structure(&m_value,
                                                    in_context_ptr);
                         }
