@@ -37,6 +37,19 @@ namespace APIInterceptor
         return get_method_ptr<FunctionPointer>(vtable_ptr,
                                                in_vtable_index);
     }
+
+    /* Gives up a reference to a COM object, and returns how many are left. Release() is the third method of every COM interface. */
+    inline unsigned long release_object(void* in_object_ptr)
+    {
+        constexpr uint32_t VTABLE_INDEX_RELEASE = 2;
+
+        typedef unsigned long (__stdcall* PFNRELEASEPROC)(void*);
+
+        const auto release_func_ptr = get_method_ptr<PFNRELEASEPROC>(in_object_ptr,
+                                                                     VTABLE_INDEX_RELEASE);
+
+        return release_func_ptr(in_object_ptr);
+    }
 }
 
 #endif /* COMMON_VTABLE_H */

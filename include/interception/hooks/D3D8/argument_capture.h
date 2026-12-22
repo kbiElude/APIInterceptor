@@ -16,15 +16,8 @@ namespace Interception
     {
         namespace D3D8
         {
-            /* What the common selector needs to know about D3D8. */
-            struct CaptureTraits
-            {
-                template<typename S>
-                using StructTraits = Interception::Core::D3D8Utils::StructTraits<S>;
-            };
-
             template<typename T>
-            struct ArgumentCapture : public Interception::Hooks::Common::ArgumentCaptureSelector<CaptureTraits,
+            struct ArgumentCapture : public Interception::Hooks::Common::ArgumentCaptureSelector<Interception::Core::D3D8Utils::TypeTraits,
                                                                                                  T,
                                                                                                  Interception::Core::D3D8Utils::ArgumentCategoryOf<T>::value>
             {

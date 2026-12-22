@@ -2,14 +2,15 @@
  *
  * This code is licensed under MIT license (see LICENSE.txt for details)
  */
+#include "interception/hooks/common/d3d_present_capture.h"
+
 #include "interception/hooks/common/argument_factory.h"
-#include "interception/hooks/D3D8/present_capture.h"
 #include <algorithm>
 
-void Interception::Hooks::D3D8::PresentCapture::create_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                                 const RECT*                          in_source_rect_ptr,
-                                                                 const RECT*                          in_dest_rect_ptr,
-                                                                 const RGNDATA*                       in_dirty_region_ptr)
+void Interception::Hooks::Common::D3DPresentCapture::create_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
+                                                                      const RECT*                          in_source_rect_ptr,
+                                                                      const RECT*                          in_dest_rect_ptr,
+                                                                      const RGNDATA*                       in_dirty_region_ptr)
 {
     constexpr uint32_t MAX_N_RECTS = 4096; /* sanity limit */
 

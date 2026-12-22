@@ -2,27 +2,26 @@
  *
  * This code is licensed under MIT license (see LICENSE.txt for details)
  */
+#include "d3d_lock_replayer.h"
+
 #include "common/vtable.h"
-#include "d3d8_lock_replayer.h"
-#include "interception/hooks/D3D8/types.h"
-#include "interception/core/D3D8Utils/surface_layout.h"
+#include "interception/core/D3DUtils/surface_layout.h"
+#include "interception/hooks/common/d3d_types.h"
 #include <string.h>
 
 /* The places in a LockKey (the object, the cube map face, the level) of what the object does not tell. */
 static constexpr size_t FACE_KEY_ELEMENT  = 1;
 static constexpr size_t LEVEL_KEY_ELEMENT = 2;
 
-const int Replay::ReplayEngineDLL::D3D8LockReplayer::ARGUMENT_ABSENT = -1;
-
-Replay::ReplayEngineDLL::D3D8LockReplayer::D3D8LockReplayer(D3D8ReplayContext* in_context_ptr)
+Replay::ReplayEngineDLL::D3DLockReplayer::D3DLockReplayer(D3DReplayContext* in_context_ptr)
     :m_context_ptr(in_context_ptr)
 {
     /* Stub */
 }
 
-int32_t Replay::ReplayEngineDLL::D3D8LockReplayer::get_dumped_int32(const D3D8ReplayContext& in_context,
-                                                                    const size_t&            in_n_argument,
-                                                                    const size_t&            in_index)
+int32_t Replay::ReplayEngineDLL::D3DLockReplayer::get_dumped_int32(const D3DReplayContext& in_context,
+                                                                   const size_t&            in_n_argument,
+                                                                   const size_t&            in_index)
 {
     const APIInterceptor::APIFunctionArgument* argument_ptr = in_context.get_out_argument_ptr(in_n_argument);
     size_t                                     n_bytes      = 0;
@@ -41,31 +40,11 @@ int32_t Replay::ReplayEngineDLL::D3D8LockReplayer::get_dumped_int32(const D3D8Re
     return result;
 }
 
-const Replay::ReplayEngineDLL::D3D8LockReplayer::LockSpec* Replay::ReplayEngineDLL::D3D8LockReplayer::get_lock_spec_ptr(const APIInterceptor::APIFunction& in_function)
+const Replay::ReplayEngineDLL::D3DLockSpec* Replay::ReplayEngineDLL::D3DLockReplayer::get_lock_spec_ptr(const APIInterceptor::APIFunction& in_function) const
 {
-    /* The columns are the fields of LockSpec, in the order of its declaration: slots of the vtable and numbers of arguments. */
-    static const LockSpec LOCK_SPEC_ARRAY[] =
-    {
-        {13, APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DINDEXBUFFER8_LOCK,        false, LockKind::BUFFER, ARGUMENT_ABSENT, 4,               ARGUMENT_ABSENT, 3,               1,               ARGUMENT_ABSENT, 2,               11},
-        {0,  APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DINDEXBUFFER8_UNLOCK,      true,  LockKind::BUFFER, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, 12},
-        {8,  APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DSURFACE8_LOCKRECT,        false, LockKind::RECT,   ARGUMENT_ABSENT, 3,               ARGUMENT_ABSENT, 1,               ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT,  9},
-        {0,  APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DSURFACE8_UNLOCKRECT,      true,  LockKind::RECT,   ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, 10},
-        {14, APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DTEXTURE8_LOCKRECT,        false, LockKind::RECT,   ARGUMENT_ABSENT, 4,               1,               2,               ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, 16},
-        {0,  APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DTEXTURE8_UNLOCKRECT,      true,  LockKind::RECT,   ARGUMENT_ABSENT, ARGUMENT_ABSENT, 1,               ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, 17},
-        {14, APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DCUBETEXTURE8_LOCKRECT,    false, LockKind::RECT,   1,               5,               2,               3,               ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, 16},
-        {0,  APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DCUBETEXTURE8_UNLOCKRECT,  true,  LockKind::RECT,   1,               ARGUMENT_ABSENT, 2,               ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, 17},
-        {13, APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVERTEXBUFFER8_LOCK,       false, LockKind::BUFFER, ARGUMENT_ABSENT, 4,               ARGUMENT_ABSENT, 3,               1,               ARGUMENT_ABSENT, 2,               11},
-        {0,  APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVERTEXBUFFER8_UNLOCK,     true,  LockKind::BUFFER, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, 12},
-        {8,  APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVOLUME8_LOCKBOX,          false, LockKind::BOX,    ARGUMENT_ABSENT, 3,               ARGUMENT_ABSENT, 1,               ARGUMENT_ABSENT, 2,               ARGUMENT_ABSENT,  9},
-        {0,  APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVOLUME8_UNLOCKBOX,        true,  LockKind::BOX,    ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, 10},
-        {14, APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVOLUMETEXTURE8_LOCKBOX,   false, LockKind::BOX,    ARGUMENT_ABSENT, 4,               1,               2,               ARGUMENT_ABSENT, 3,               ARGUMENT_ABSENT, 16},
-        {0,  APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVOLUMETEXTURE8_UNLOCKBOX, true,  LockKind::BOX,    ARGUMENT_ABSENT, ARGUMENT_ABSENT, 1,               ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, ARGUMENT_ABSENT, 17},
+    const D3DLockSpec* result_ptr = nullptr;
 
-    };
-
-    const LockSpec* result_ptr = nullptr;
-
-    for (const auto& spec : LOCK_SPEC_ARRAY)
+    for (const auto& spec : m_context_ptr->get_api().get_lock_spec_vec() )
     {
         if (spec.function == in_function)
         {
@@ -78,22 +57,22 @@ const Replay::ReplayEngineDLL::D3D8LockReplayer::LockSpec* Replay::ReplayEngineD
     return result_ptr;
 }
 
-uint32_t Replay::ReplayEngineDLL::D3D8LockReplayer::get_u32_argument(const D3D8ReplayContext& in_context,
-                                                                       const int&               in_n_argument)
+uint32_t Replay::ReplayEngineDLL::D3DLockReplayer::get_u32_argument(const D3DReplayContext& in_context,
+                                                                    const int&               in_n_argument)
 {
-    const auto argument_ptr = (in_n_argument != ARGUMENT_ABSENT) ? in_context.get_in_argument_ptr(static_cast<size_t>(in_n_argument) )
+    const auto argument_ptr = (in_n_argument != D3DLockSpec::NO_ARGUMENT) ? in_context.get_in_argument_ptr(static_cast<size_t>(in_n_argument) )
                                                                  : nullptr;
 
     return (argument_ptr != nullptr) ? argument_ptr->get_u32()
                                      : 0;
 }
 
-bool Replay::ReplayEngineDLL::D3D8LockReplayer::is_lock_function(const APIInterceptor::APIFunction& in_function)
+bool Replay::ReplayEngineDLL::D3DLockReplayer::is_lock_function(const APIInterceptor::APIFunction& in_function) const
 {
     return (get_lock_spec_ptr(in_function) != nullptr);
 }
 
-bool Replay::ReplayEngineDLL::D3D8LockReplayer::is_unlock_function(const APIInterceptor::APIFunction& in_function)
+bool Replay::ReplayEngineDLL::D3DLockReplayer::is_unlock_function(const APIInterceptor::APIFunction& in_function) const
 {
     const auto spec_ptr = get_lock_spec_ptr(in_function);
 
@@ -101,8 +80,8 @@ bool Replay::ReplayEngineDLL::D3D8LockReplayer::is_unlock_function(const APIInte
             spec_ptr->is_unlock);
 }
 
-bool Replay::ReplayEngineDLL::D3D8LockReplayer::lock(const Capture::APIDumpLoader::DumpedAPICall& in_call,
-                                                     std::string*                                 out_error_ptr)
+bool Replay::ReplayEngineDLL::D3DLockReplayer::lock(const Capture::APIDumpLoader::DumpedAPICall& in_call,
+                                                    std::string*                                 out_error_ptr)
 {
     void*      object_ptr = nullptr;
     bool       result     = false;
@@ -177,28 +156,26 @@ end:
     return result;
 }
 
-bool Replay::ReplayEngineDLL::D3D8LockReplayer::lock_box(const Capture::APIDumpLoader::DumpedAPICall& in_call,
-                                                         void*                                        in_object_ptr,
-                                                         const LockKey&                               in_key,
-                                                         std::string*                                 out_error_ptr)
+bool Replay::ReplayEngineDLL::D3DLockReplayer::lock_box(const Capture::APIDumpLoader::DumpedAPICall& in_call,
+                                                        void*                                        in_object_ptr,
+                                                        const LockKey&                               in_key,
+                                                        std::string*                                 out_error_ptr)
 {
-    typedef HRESULT (__stdcall* PFNLEVELBOXPROC)    (void*, UINT, Interception::Hooks::D3D8::D3DVOLUME_DESC*);
-    typedef HRESULT (__stdcall* PFNLEVELBOXLOCKPROC)(void*, UINT, Interception::Hooks::D3D8::D3DLOCKED_BOX*, const Interception::Hooks::D3D8::D3DBOX*, DWORD);
-    typedef HRESULT (__stdcall* PFNVOLUMEDESCPROC)  (void*, Interception::Hooks::D3D8::D3DVOLUME_DESC*);
-    typedef HRESULT (__stdcall* PFNVOLUMELOCKPROC)  (void*, Interception::Hooks::D3D8::D3DLOCKED_BOX*, const Interception::Hooks::D3D8::D3DBOX*, DWORD);
+    typedef HRESULT (__stdcall* PFNLEVELBOXLOCKPROC)(void*, UINT, Interception::Hooks::Common::D3DLOCKED_BOX*, const Interception::Hooks::Common::D3DBOX*, DWORD);
+    typedef HRESULT (__stdcall* PFNVOLUMELOCKPROC)  (void*, Interception::Hooks::Common::D3DLOCKED_BOX*, const Interception::Hooks::Common::D3DBOX*, DWORD);
 
-    Interception::Hooks::D3D8::D3DBOX         box        = {};
-    const Interception::Hooks::D3D8::D3DBOX*  box_ptr    = nullptr;
-    Interception::Hooks::D3D8::D3DVOLUME_DESC desc       = {};
-    HRESULT                                   hresult    = E_FAIL;
-    const uint32_t                            level      = std::get<LEVEL_KEY_ELEMENT>(in_key);
-    Interception::Hooks::D3D8::D3DLOCKED_BOX  locked     = {};
-    LockRecord                                record     = {};
-    bool                                      result     = false;
-    const auto                                spec_ptr   = get_lock_spec_ptr             ( in_call.func);
-    void** const                              vtable_ptr = APIInterceptor::get_vtable_ptr( in_object_ptr);
-    const DWORD                               flags      = get_u32_argument              (*m_context_ptr,
-                                                                                          spec_ptr->n_flags_argument);
+    Interception::Hooks::Common::D3DBOX        box           = {};
+    const Interception::Hooks::Common::D3DBOX* box_ptr       = nullptr;
+    HRESULT                                    hresult       = E_FAIL;
+    const uint32_t                             level         = std::get<LEVEL_KEY_ELEMENT>(in_key);
+    Interception::Hooks::Common::D3DLOCKED_BOX locked        = {};
+    LockRecord                                 record        = {};
+    D3DResourceSize                            resource_size;
+    bool                                       result        = false;
+    const auto                                 spec_ptr      = get_lock_spec_ptr             ( in_call.func);
+    void** const                               vtable_ptr    = APIInterceptor::get_vtable_ptr( in_object_ptr);
+    const DWORD                                flags         = get_u32_argument              (*m_context_ptr,
+                                                                                               spec_ptr->n_flags_argument);
 
     {
         const APIInterceptor::APIFunctionArgument* region_argument_ptr = m_context_ptr->get_in_argument_ptr(static_cast<size_t>(spec_ptr->n_region_argument) );
@@ -216,20 +193,13 @@ bool Replay::ReplayEngineDLL::D3D8LockReplayer::lock_box(const Capture::APIDumpL
         }
     }
 
-    if (spec_ptr->n_level_argument != ARGUMENT_ABSENT)
+    if (spec_ptr->n_level_argument != D3DLockSpec::NO_ARGUMENT)
     {
         hresult = APIInterceptor::get_method_ptr<PFNLEVELBOXLOCKPROC>(vtable_ptr, spec_ptr->vtable_index)(in_object_ptr,
                                                                                                           level,
                                                                                                          &locked,
                                                                                                           box_ptr,
                                                                                                           flags);
-
-        if (hresult >= 0)
-        {
-            APIInterceptor::get_method_ptr<PFNLEVELBOXPROC>(vtable_ptr, spec_ptr->desc_vtable_index)(in_object_ptr,
-                                                                                                     level,
-                                                                                                    &desc);
-        }
     }
     else
     {
@@ -237,12 +207,6 @@ bool Replay::ReplayEngineDLL::D3D8LockReplayer::lock_box(const Capture::APIDumpL
                                                                                                        &locked,
                                                                                                         box_ptr,
                                                                                                         flags);
-
-        if (hresult >= 0)
-        {
-            APIInterceptor::get_method_ptr<PFNVOLUMEDESCPROC>(vtable_ptr, spec_ptr->desc_vtable_index)(in_object_ptr,
-                                                                                                      &desc);
-        }
     }
 
     if (hresult < 0)
@@ -252,14 +216,18 @@ bool Replay::ReplayEngineDLL::D3D8LockReplayer::lock_box(const Capture::APIDumpL
         goto end;
     }
 
-    Interception::Core::D3D8Utils::get_surface_region_layout(desc.Format,
-                                                             (box_ptr != nullptr) ? box.Right  - box.Left : desc.Width,
-                                                             (box_ptr != nullptr) ? box.Bottom - box.Top  : desc.Height,
-                                                            &record.n_rows,
-                                                            &record.n_row_bytes);
+    resource_size = m_context_ptr->get_api().get_resource_size( in_object_ptr,
+                                                               *spec_ptr,
+                                                                level);
+
+    Interception::Core::D3DUtils::get_surface_region_layout(resource_size.format,
+                                                            (box_ptr != nullptr) ? box.Right  - box.Left : resource_size.width,
+                                                            (box_ptr != nullptr) ? box.Bottom - box.Top  : resource_size.height,
+                                                           &record.n_rows,
+                                                           &record.n_row_bytes);
 
     record.depth              = (box_ptr != nullptr) ? box.Back - box.Front
-                                                     : desc.Depth;
+                                                     : resource_size.depth;
     record.dumped_row_pitch   = get_dumped_int32(*m_context_ptr,
                                                  static_cast<size_t>(spec_ptr->n_locked_argument),
                                                  0);
@@ -278,28 +246,27 @@ end:
     return result;
 }
 
-bool Replay::ReplayEngineDLL::D3D8LockReplayer::lock_buffer(const Capture::APIDumpLoader::DumpedAPICall& in_call,
-                                                            void*                                        in_object_ptr,
-                                                            const LockKey&                               in_key,
-                                                            std::string*                                 out_error_ptr)
+bool Replay::ReplayEngineDLL::D3DLockReplayer::lock_buffer(const Capture::APIDumpLoader::DumpedAPICall& in_call,
+                                                           void*                                        in_object_ptr,
+                                                           const LockKey&                               in_key,
+                                                           std::string*                                 out_error_ptr)
 {
-    typedef HRESULT (__stdcall* PFNBUFFERDESCPROC)(void*, Interception::Hooks::D3D8::D3DVERTEXBUFFER_DESC*);
     typedef HRESULT (__stdcall* PFNBUFFERLOCKPROC)(void*, UINT, UINT, BYTE**, DWORD);
 
-    BYTE*                                           data_ptr   = nullptr;
-    Interception::Hooks::D3D8::D3DVERTEXBUFFER_DESC desc       = {};
-    HRESULT                                         hresult    = E_FAIL;
-    LockRecord                                      record     = {};
-    bool                                            result     = false;
-    const auto                                      spec_ptr   = get_lock_spec_ptr             ( in_call.func);
-    void** const                                    vtable_ptr = APIInterceptor::get_vtable_ptr( in_object_ptr);
-    const DWORD                                     flags      = get_u32_argument              (*m_context_ptr,
-                                                                                                spec_ptr->n_flags_argument);
+    BYTE*           data_ptr      = nullptr;
+    HRESULT         hresult       = E_FAIL;
+    LockRecord      record        = {};
+    D3DResourceSize resource_size;
+    bool            result        = false;
+    const auto      spec_ptr      = get_lock_spec_ptr             ( in_call.func);
+    void** const    vtable_ptr    = APIInterceptor::get_vtable_ptr( in_object_ptr);
+    const DWORD     flags         = get_u32_argument              (*m_context_ptr,
+                                                                    spec_ptr->n_flags_argument);
 
-    const UINT offset     = get_u32_argument(*m_context_ptr,
-                                              spec_ptr->n_offset_argument);
-    const UINT size       = get_u32_argument(*m_context_ptr,
-                                              spec_ptr->n_size_argument);
+    const UINT offset = get_u32_argument(*m_context_ptr,
+                                          spec_ptr->n_offset_argument);
+    const UINT size   = get_u32_argument(*m_context_ptr,
+                                          spec_ptr->n_size_argument);
 
     hresult = APIInterceptor::get_method_ptr<PFNBUFFERLOCKPROC>(vtable_ptr, spec_ptr->vtable_index)(in_object_ptr,
                                                                                                     offset,
@@ -314,15 +281,16 @@ bool Replay::ReplayEngineDLL::D3D8LockReplayer::lock_buffer(const Capture::APIDu
         goto end;
     }
 
-    APIInterceptor::get_method_ptr<PFNBUFFERDESCPROC>(vtable_ptr, spec_ptr->desc_vtable_index)(in_object_ptr,
-                                                                                              &desc);
+    resource_size = m_context_ptr->get_api().get_resource_size( in_object_ptr,
+                                                               *spec_ptr,
+                                                                0); /* in_level */
 
     /* A size of 0 locks everything from the offset on. */
     record.flags          = flags;
     record.live_data_ptr  = data_ptr;
-    record.n_buffer_bytes = (size != 0)          ? size
-                          : (desc.Size > offset) ? desc.Size - offset
-                                                 : 0;
+    record.n_buffer_bytes = (size != 0)                      ? size
+                          : (resource_size.n_bytes > offset) ? resource_size.n_bytes - offset
+                                                             : 0;
 
     m_lock_record_map[in_key] = record;
     result                    = true;
@@ -331,30 +299,28 @@ end:
     return result;
 }
 
-bool Replay::ReplayEngineDLL::D3D8LockReplayer::lock_rect(const Capture::APIDumpLoader::DumpedAPICall& in_call,
-                                                          void*                                        in_object_ptr,
-                                                          const LockKey&                               in_key,
-                                                          std::string*                                 out_error_ptr)
+bool Replay::ReplayEngineDLL::D3DLockReplayer::lock_rect(const Capture::APIDumpLoader::DumpedAPICall& in_call,
+                                                         void*                                        in_object_ptr,
+                                                         const LockKey&                               in_key,
+                                                         std::string*                                 out_error_ptr)
 {
-    typedef HRESULT (__stdcall* PFNCUBELOCKPROC)   (void*, UINT, UINT, Interception::Hooks::D3D8::D3DLOCKED_RECT*, const RECT*, DWORD);
-    typedef HRESULT (__stdcall* PFNLEVELDESCPROC)  (void*, UINT, Interception::Hooks::D3D8::D3DSURFACE_DESC*);
-    typedef HRESULT (__stdcall* PFNLEVELLOCKPROC)  (void*, UINT, Interception::Hooks::D3D8::D3DLOCKED_RECT*, const RECT*, DWORD);
-    typedef HRESULT (__stdcall* PFNSURFACEDESCPROC)(void*, Interception::Hooks::D3D8::D3DSURFACE_DESC*);
-    typedef HRESULT (__stdcall* PFNSURFACELOCKPROC)(void*, Interception::Hooks::D3D8::D3DLOCKED_RECT*, const RECT*, DWORD);
+    typedef HRESULT (__stdcall* PFNCUBELOCKPROC)   (void*, UINT, UINT, Interception::Hooks::Common::D3DLOCKED_RECT*, const RECT*, DWORD);
+    typedef HRESULT (__stdcall* PFNLEVELLOCKPROC)  (void*, UINT, Interception::Hooks::Common::D3DLOCKED_RECT*, const RECT*, DWORD);
+    typedef HRESULT (__stdcall* PFNSURFACELOCKPROC)(void*, Interception::Hooks::Common::D3DLOCKED_RECT*, const RECT*, DWORD);
 
-    Interception::Hooks::D3D8::D3DSURFACE_DESC desc       = {};
-    const uint32_t                             face       = std::get<FACE_KEY_ELEMENT>(in_key);
-    HRESULT                                    hresult    = E_FAIL;
-    const uint32_t                             level      = std::get<LEVEL_KEY_ELEMENT>(in_key);
-    Interception::Hooks::D3D8::D3DLOCKED_RECT  locked     = {};
-    LockRecord                                 record     = {};
-    RECT                                       rect       = {};
-    const RECT*                                rect_ptr   = nullptr;
-    bool                                       result     = false;
-    const auto                                 spec_ptr   = get_lock_spec_ptr             ( in_call.func);
-    void** const                               vtable_ptr = APIInterceptor::get_vtable_ptr( in_object_ptr);
-    const DWORD                                flags      = get_u32_argument              (*m_context_ptr,
-                                                                                            spec_ptr->n_flags_argument);
+    const uint32_t                              face          = std::get<FACE_KEY_ELEMENT>(in_key);
+    HRESULT                                     hresult       = E_FAIL;
+    const uint32_t                              level         = std::get<LEVEL_KEY_ELEMENT>(in_key);
+    Interception::Hooks::Common::D3DLOCKED_RECT locked        = {};
+    LockRecord                                  record        = {};
+    RECT                                        rect          = {};
+    const RECT*                                 rect_ptr      = nullptr;
+    D3DResourceSize                             resource_size;
+    bool                                        result        = false;
+    const auto                                  spec_ptr      = get_lock_spec_ptr             ( in_call.func);
+    void** const                                vtable_ptr    = APIInterceptor::get_vtable_ptr( in_object_ptr);
+    const DWORD                                 flags         = get_u32_argument              (*m_context_ptr,
+                                                                                                spec_ptr->n_flags_argument);
 
     {
         /* The rectangle is the data the dumper stored after the arguments of the method. */
@@ -372,7 +338,7 @@ bool Replay::ReplayEngineDLL::D3D8LockReplayer::lock_rect(const Capture::APIDump
         }
     }
 
-    if (spec_ptr->n_face_argument != ARGUMENT_ABSENT)
+    if (spec_ptr->n_face_argument != D3DLockSpec::NO_ARGUMENT)
     {
         hresult = APIInterceptor::get_method_ptr<PFNCUBELOCKPROC>(vtable_ptr, spec_ptr->vtable_index)(in_object_ptr,
                                                                                                       face,
@@ -382,7 +348,7 @@ bool Replay::ReplayEngineDLL::D3D8LockReplayer::lock_rect(const Capture::APIDump
                                                                                                       flags);
     }
     else
-    if (spec_ptr->n_level_argument != ARGUMENT_ABSENT)
+    if (spec_ptr->n_level_argument != D3DLockSpec::NO_ARGUMENT)
     {
         hresult = APIInterceptor::get_method_ptr<PFNLEVELLOCKPROC>(vtable_ptr, spec_ptr->vtable_index)(in_object_ptr,
                                                                                                        level,
@@ -405,23 +371,15 @@ bool Replay::ReplayEngineDLL::D3D8LockReplayer::lock_rect(const Capture::APIDump
         goto end;
     }
 
-    if (spec_ptr->n_level_argument != ARGUMENT_ABSENT)
-    {
-        APIInterceptor::get_method_ptr<PFNLEVELDESCPROC>(vtable_ptr, spec_ptr->desc_vtable_index)(in_object_ptr,
-                                                                                    level,
-                                                                                   &desc);
-    }
-    else
-    {
-        APIInterceptor::get_method_ptr<PFNSURFACEDESCPROC>(vtable_ptr, spec_ptr->desc_vtable_index)(in_object_ptr,
-                                                                                     &desc);
-    }
+    resource_size = m_context_ptr->get_api().get_resource_size( in_object_ptr,
+                                                               *spec_ptr,
+                                                                level);
 
-    Interception::Core::D3D8Utils::get_surface_region_layout(desc.Format,
-                                                             (rect_ptr != nullptr) ? static_cast<uint32_t>(rect.right  - rect.left) : desc.Width,
-                                                             (rect_ptr != nullptr) ? static_cast<uint32_t>(rect.bottom - rect.top)  : desc.Height,
-                                                            &record.n_rows,
-                                                            &record.n_row_bytes);
+    Interception::Core::D3DUtils::get_surface_region_layout(resource_size.format,
+                                                            (rect_ptr != nullptr) ? static_cast<uint32_t>(rect.right  - rect.left) : resource_size.width,
+                                                            (rect_ptr != nullptr) ? static_cast<uint32_t>(rect.bottom - rect.top)  : resource_size.height,
+                                                           &record.n_rows,
+                                                           &record.n_row_bytes);
 
     record.depth            = 1;
     record.dumped_row_pitch = get_dumped_int32(*m_context_ptr,
@@ -438,13 +396,13 @@ end:
     return result;
 }
 
-void Replay::ReplayEngineDLL::D3D8LockReplayer::reset()
+void Replay::ReplayEngineDLL::D3DLockReplayer::reset()
 {
     m_lock_record_map.clear();
 }
 
-bool Replay::ReplayEngineDLL::D3D8LockReplayer::unlock(const Capture::APIDumpLoader::DumpedAPICall& in_call,
-                                                       std::string*                                 out_error_ptr)
+bool Replay::ReplayEngineDLL::D3DLockReplayer::unlock(const Capture::APIDumpLoader::DumpedAPICall& in_call,
+                                                      std::string*                                 out_error_ptr)
 {
     typedef HRESULT (__stdcall* PFNUNLOCK0PROC)(void*);
     typedef HRESULT (__stdcall* PFNUNLOCK1PROC)(void*, UINT);
@@ -489,8 +447,8 @@ bool Replay::ReplayEngineDLL::D3D8LockReplayer::unlock(const Capture::APIDumpLoa
         {
             const LockRecord& record = iterator->second;
 
-            if (data_ptr                                                     != nullptr &&
-                (record.flags & Interception::Hooks::D3D8::D3DLOCK_READONLY) == 0)
+            if (data_ptr                                                       != nullptr &&
+                (record.flags & Interception::Hooks::Common::D3DLOCK_READONLY) == 0)
             {
                 if (spec_ptr->kind == LockKind::BUFFER)
                 {
@@ -530,14 +488,14 @@ bool Replay::ReplayEngineDLL::D3D8LockReplayer::unlock(const Capture::APIDumpLoa
 
             m_lock_record_map.erase(iterator);
 
-            if (spec_ptr->n_face_argument != ARGUMENT_ABSENT)
+            if (spec_ptr->n_face_argument != D3DLockSpec::NO_ARGUMENT)
             {
                 APIInterceptor::get_method_ptr<PFNUNLOCK2PROC>(vtable_ptr, spec_ptr->vtable_index)(object_ptr,
                                                                                                    face,
                                                                                                    level);
             }
             else
-            if (spec_ptr->n_level_argument != ARGUMENT_ABSENT)
+            if (spec_ptr->n_level_argument != D3DLockSpec::NO_ARGUMENT)
             {
                 APIInterceptor::get_method_ptr<PFNUNLOCK1PROC>(vtable_ptr, spec_ptr->vtable_index)(object_ptr,
                                                                                                    level);

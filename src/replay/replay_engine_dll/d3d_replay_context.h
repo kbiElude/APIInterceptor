@@ -2,26 +2,28 @@
  *
  * This code is licensed under MIT license (see LICENSE.txt for details)
  */
-#ifndef REPLAYENGINEDLL_D3D8_REPLAY_CONTEXT_H
-#define REPLAYENGINEDLL_D3D8_REPLAY_CONTEXT_H
+#ifndef REPLAYENGINEDLL_D3D_REPLAY_CONTEXT_H
+#define REPLAYENGINEDLL_D3D_REPLAY_CONTEXT_H
 
 #include "call_context.h"
 #include "common/api_function_argument.h"
+#include "i_d3d_replay_api.h"
 #include "live_object_list.h"
 #include <string>
-#include <vector>
+#include <Windows.h>
 
 namespace Replay
 {
     namespace ReplayEngineDLL
     {
-        /* What the replay of one D3D8 call needs to know: the call, the objects replayed so far, and where the data that
-         * the dumper stored apart from the arguments is (see the hook policies of the D3D8 library).
+        /* What the replay of one Direct3D call needs to know: the call, the objects replayed so far, and where the data that
+         * the dumper stored apart from the arguments is (ID3DReplayApi tells).
          */
-        class D3D8ReplayContext : public CallContext
+        class D3DReplayContext : public CallContext
         {
         public:
-            D3D8ReplayContext(ObjectRemapper* in_remapper_ptr);
+            D3DReplayContext(ObjectRemapper*      in_remapper_ptr,
+                             const ID3DReplayApi* in_api_ptr);
 
             /* Starts the call: the expectations of the previous one are gone. */
             void begin_call(const Capture::APIDumpLoader::DumpedAPICall* in_call_ptr,
@@ -33,6 +35,9 @@ namespace Replay
 
             /* The object has been destroyed (its last reference is gone). */
             void forget_object(const uint64_t& in_dumped_value);
+
+            const ID3DReplayApi& get_api     () const;
+            std::string          get_api_name() const;
 
             /* The device that the replay has created; nullptr if there is none. */
             void* get_device_ptr() const;
@@ -46,6 +51,9 @@ namespace Replay
                                                 void**                                     out_live_object_ptr,
                                                 std::string*                               out_error_ptr) const;
             bool           is_creation_expected() const;
+
+            /* The window of the replay that stands for the one of the dump; nullptr if there is none. */
+            HWND get_live_window(const HWND& in_dumped_window) const;
 
             /* A handle (a shader, a state block) which the method takes: the live one, or the value itself if the replay
              * has not got it (a vertex shader argument can hold an FVF code, too).
@@ -67,34 +75,16 @@ namespace Replay
             void set_device_from_argument(const size_t& in_n_argument);
 
         private:
-            /* An argument of a method which points to data that the dumper stored in an argument after the method's own. */
-            struct ExtraBinding
-            {
-                APIInterceptor::APIFunction function;
-                size_t                      n_argument;
-                size_t                      n_extra_argument;
-            };
-
-            /* A DWORD argument which is a handle that the replay gets from the API (a shader, a state block). */
-            struct HandleBinding
-            {
-                APIInterceptor::APIFunction function;
-                bool                        is_output;
-                ObjectKind                  kind;
-                size_t                      n_argument;
-            };
+            const D3DHandleBinding* get_handle_binding_ptr(const size_t& in_n_argument,
+                                                           const bool&   in_is_output) const;
 
 
-            static const HandleBinding* get_handle_binding_ptr(const APIInterceptor::APIFunction& in_function,
-                                                               const size_t&                      in_n_argument,
-                                                               const bool&                        in_is_output);
-
-
-            void*          m_device_ptr;
-            bool           m_is_creation_expected;
-            LiveObjectList m_live_objects;
+            const ID3DReplayApi* m_api_ptr;
+            void*                m_device_ptr;
+            bool                 m_is_creation_expected;
+            LiveObjectList       m_live_objects;
         };
     }
 }
 
-#endif /* REPLAYENGINEDLL_D3D8_REPLAY_CONTEXT_H */
+#endif /* REPLAYENGINEDLL_D3D_REPLAY_CONTEXT_H */

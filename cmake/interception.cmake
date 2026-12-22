@@ -64,22 +64,31 @@ if (APIINTERCEPTOR_BUILD_INTERCEPTOR)
     file(GLOB D3D8Sources CONFIGURE_DEPENDS  "${APIInterceptor_SOURCE_DIR}/src/interception/hooks/D3D8/*.cpp"
                            "${APIInterceptor_SOURCE_DIR}/src/interception/hooks/D3D8/entrypoints/*.cpp")
 
+    # What the libraries of Direct3D 8 and 9 have in common.
+    file(GLOB D3DUtilsIncludes CONFIGURE_DEPENDS "${APIInterceptor_SOURCE_DIR}/include/interception/core/D3DUtils/*.h")
+    file(GLOB D3DUtilsSources CONFIGURE_DEPENDS  "${APIInterceptor_SOURCE_DIR}/src/interception/core/D3DUtils/*.cpp")
+
+    add_library(D3DUtils STATIC ${D3DUtilsIncludes}
+                                ${D3DUtilsSources})
+
     file(GLOB D3D8UtilsIncludes CONFIGURE_DEPENDS "${APIInterceptor_SOURCE_DIR}/include/interception/core/D3D8Utils/*.h")
     file(GLOB D3D8UtilsSources CONFIGURE_DEPENDS  "${APIInterceptor_SOURCE_DIR}/src/interception/core/D3D8Utils/*.cpp")
 
     add_library(D3D8Utils STATIC ${D3D8Includes}
                                  ${D3D8UtilsIncludes}
                                  ${D3D8UtilsSources})
+    target_link_libraries(D3D8Utils PUBLIC D3DUtils)
 
-    # What the hooks of the COM-based APIs (D3D8...) have in common.
-    file(GLOB HooksCommonIncludes CONFIGURE_DEPENDS "${APIInterceptor_SOURCE_DIR}/include/interception/hooks/common/*.h")
+    # What the hooks of the COM-based APIs (D3D7, D3D8) have in common.
+    file(GLOB HooksCommonIncludes CONFIGURE_DEPENDS "${APIInterceptor_SOURCE_DIR}/include/interception/hooks/common/*.h"
+                                  "${APIInterceptor_SOURCE_DIR}/include/interception/hooks/common/*.inl")
     file(GLOB HooksCommonSources CONFIGURE_DEPENDS  "${APIInterceptor_SOURCE_DIR}/src/interception/hooks/common/*.cpp")
 
     add_library          (HooksCommon STATIC ${CommonIncludes}
                                              ${HooksCommonIncludes}
                                              ${HooksCommonSources})
-    add_dependencies     (HooksCommon Detours Kernel32)
-    target_link_libraries(HooksCommon Detours Kernel32)
+    add_dependencies     (HooksCommon D3DUtils Detours Kernel32)
+    target_link_libraries(HooksCommon D3DUtils Detours Kernel32)
 
     add_library          (D3D8 STATIC ${CommonIncludes}
                                       ${D3D8Includes}
@@ -156,6 +165,8 @@ if (APIINTERCEPTOR_BUILD_INTERCEPTOR)
     source_group ("D3D8 source files"        FILES ${D3D8Sources})
     source_group ("D3D8 Utils include files" FILES ${D3D8UtilsIncludes})
     source_group ("D3D8 Utils source files"  FILES ${D3D8UtilsSources})
+    source_group ("D3D Utils include files"  FILES ${D3DUtilsIncludes})
+    source_group ("D3D Utils source files"   FILES ${D3DUtilsSources})
     source_group ("GDI32 include files"      FILES ${GDI32Includes})
     source_group ("Hooks Common include files" FILES ${HooksCommonIncludes})
     source_group ("Hooks Common source files"  FILES ${HooksCommonSources})

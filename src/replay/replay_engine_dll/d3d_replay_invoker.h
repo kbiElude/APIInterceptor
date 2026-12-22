@@ -2,14 +2,15 @@
  *
  * This code is licensed under MIT license (see LICENSE.txt for details)
  *
- * Calls a D3D8 method of an object of the replay with the arguments that the dump holds, whatever the method is: the
- * invoker is generated from the method's function pointer type (see D3D8/generic_hook.h, which does the opposite).
+ * Calls a Direct3D method of an object of the replay with the arguments that the dump holds, whatever the method is: the
+ * invoker is generated from the method's function pointer type (see hooks/common/generic_hook.h, which does the opposite). The
+ * traits type of the API is described in d3d_argument_restorer.h.
  */
-#ifndef REPLAYENGINEDLL_D3D8_REPLAY_INVOKER_H
-#define REPLAYENGINEDLL_D3D8_REPLAY_INVOKER_H
+#ifndef REPLAYENGINEDLL_D3D_REPLAY_INVOKER_H
+#define REPLAYENGINEDLL_D3D_REPLAY_INVOKER_H
 
 #include "common/vtable.h"
-#include "d3d8_argument_restorer.h"
+#include "d3d_argument_restorer.h"
 #include <stdio.h>
 #include <tuple>
 #include <utility>
@@ -18,7 +19,7 @@ namespace Replay
 {
     namespace ReplayEngineDLL
     {
-        namespace D3D8Replay
+        namespace D3DReplay
         {
             /* What a method returns tells whether the call worked. */
             template<typename ReturnType>
@@ -103,11 +104,11 @@ namespace Replay
                 }
             };
 
-            template<typename FunctionPtr, uint32_t vtable_index>
+            template<typename Traits, typename FunctionPtr, uint32_t vtable_index>
             struct Invoker;
 
-            template<typename ReturnType, typename... Arguments, uint32_t vtable_index>
-            struct Invoker<ReturnType (__stdcall*)(Arguments...), vtable_index>
+            template<typename Traits, typename ReturnType, typename... Arguments, uint32_t vtable_index>
+            struct Invoker<Traits, ReturnType (__stdcall*)(Arguments...), vtable_index>
             {
                 typedef ReturnType (__stdcall* MethodPtr)(Arguments...);
 
@@ -116,9 +117,9 @@ namespace Replay
                     return sizeof...(Arguments);
                 }
 
-                /* The context holds the call (see D3D8ReplayContext::begin_call()). */
-                static bool invoke(D3D8ReplayContext* in_context_ptr,
-                                   std::string*       out_error_ptr)
+                /* The context holds the call (see D3DReplayContext::begin_call()). */
+                static bool invoke(D3DReplayContext* in_context_ptr,
+                                   std::string*      out_error_ptr)
                 {
                     return invoke_impl(in_context_ptr,
                                        out_error_ptr,
@@ -127,14 +128,14 @@ namespace Replay
 
             private:
                 template<size_t... Indices>
-                static bool invoke_impl(D3D8ReplayContext* in_context_ptr,
-                                        std::string*       out_error_ptr,
+                static bool invoke_impl(D3DReplayContext* in_context_ptr,
+                                        std::string*      out_error_ptr,
                                         std::index_sequence<Indices...>)
                 {
-                    std::tuple<D3D8Restore::ArgumentRestorer<Arguments, Interception::Core::D3D8Utils::ArgumentCategoryOf<Arguments>::value>...> restorers;
-                    bool                                                                                                                         is_ok  = true;
-                    ReturnHolder<ReturnType>                                                                                                     holder;
-                    bool                                                                                                                         result = false;
+                    std::tuple<D3DRestore::ArgumentRestorer<Traits, Arguments, Traits::template ArgumentCategoryOf<Arguments>::value>...> restorers;
+                    bool                                                                                                                  is_ok  = true;
+                    ReturnHolder<ReturnType>                                                                                              holder;
+                    bool                                                                                                                  result = false;
 
                     /* Left to right, and no further once an argument cannot be restored. */
                     const bool prepared_dummy_bvec[] = {true, (is_ok = (is_ok && std::get<Indices>(restorers).prepare(in_context_ptr,
@@ -182,7 +183,8 @@ namespace Replay
 
                                 ::snprintf(message_i8vec96,
                                            sizeof(message_i8vec96),
-                                           "A D3D8 method which creates an object failed (%08X).",
+                                           "A %s method which creates an object failed (%08X).",
+                                           in_context_ptr->get_api_name().c_str(),
                                            static_cast<unsigned int>(holder.to_number() ));
 
                                 *out_error_ptr = message_i8vec96;
@@ -202,4 +204,4 @@ namespace Replay
     }
 }
 
-#endif /* REPLAYENGINEDLL_D3D8_REPLAY_INVOKER_H */
+#endif /* REPLAYENGINEDLL_D3D_REPLAY_INVOKER_H */

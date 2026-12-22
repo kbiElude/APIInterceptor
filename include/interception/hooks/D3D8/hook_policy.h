@@ -2,7 +2,7 @@
  *
  * This code is licensed under MIT license (see LICENSE.txt for details)
  *
- * Method-specific additions to GenericHook (see D3D8/generic_hook.h): extra arguments holding data which a call refers
+ * Method-specific additions to GenericHook (see common/generic_hook.h): extra arguments holding data which a call refers
  * to, and bookkeeping which follows a call. They follow the method's arguments, and are reported before and after the
  * call.
  */
@@ -10,8 +10,9 @@
 #define D3D8_HOOK_POLICY_H
 
 #include "common/api_function_argument.h"
+#include "interception/hooks/common/d3d_hook_policies.h"
 #include "interception/hooks/common/hook_policy_base.h"
-#include "interception/hooks/D3D8/present_capture.h"
+#include "interception/hooks/D3D8/types.h"
 
 namespace Interception
 {
@@ -25,31 +26,6 @@ namespace Interception
             struct HookPolicy : public HookPolicyBase
             {
                 /* Stub */
-            };
-
-            /* The rectangles of a Present call (see PresentCapture::create_arguments()): both the device and the swap
-             * chain present.
-             */
-            template<typename Interface>
-            struct PresentHookPolicy : public HookPolicyBase
-            {
-                static const uint32_t n_extra_arguments = 3; /* source rectangle, destination rectangle, dirty rectangles */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   Interface*                           in_self,
-                                                   const RECT*                          in_source_rect_ptr,
-                                                   const RECT*                          in_dest_rect_ptr,
-                                                   HWND                                 in_dest_window_override,
-                                                   const RGNDATA*                       in_dirty_region_ptr)
-                {
-                    (void) in_self;
-                    (void) in_dest_window_override;
-
-                    PresentCapture::create_arguments(out_arguments_ptr,
-                                                     in_source_rect_ptr,
-                                                     in_dest_rect_ptr,
-                                                     in_dirty_region_ptr);
-                }
             };
 
             /* The presentation parameters and the viewport of the application may be changed by a program which has asked to (see
@@ -75,54 +51,21 @@ namespace Interception
             };
 
             template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DCUBETEXTURE8_LOCKRECT> : public HookPolicyBase
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DCUBETEXTURE8_LOCKRECT> : public Interception::Hooks::Common::D3DLockRectPolicy<IDirect3DCubeTexture8, D3DSURFACE_DESC, VTABLE_INDEX_IDIRECT3DCUBETEXTURE8_GETLEVELDESC, D3DCUBEMAP_FACES, UINT>
             {
-                static const uint32_t n_extra_arguments = 1; /* locked rectangle */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DCubeTexture8*               in_self,
-                                                   D3DCUBEMAP_FACES                     in_face,
-                                                   UINT                                 in_level,
-                                                   D3DLOCKED_RECT*                      in_locked_rect_ptr,
-                                                   const RECT*                          in_rect_ptr,
-                                                   DWORD                                in_flags);
-                static void on_call_finished      (const bool&                          in_is_success,
-                                                   IDirect3DCubeTexture8*               in_self,
-                                                   D3DCUBEMAP_FACES                     in_face,
-                                                   UINT                                 in_level,
-                                                   D3DLOCKED_RECT*                      in_locked_rect_ptr,
-                                                   const RECT*                          in_rect_ptr,
-                                                   DWORD                                in_flags);
+                /* Stub */
             };
 
             template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DCUBETEXTURE8_UNLOCKRECT> : public HookPolicyBase
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DCUBETEXTURE8_UNLOCKRECT> : public Interception::Hooks::Common::D3DUnlockPolicy<IDirect3DCubeTexture8, D3DCUBEMAP_FACES, UINT>
             {
-                static const uint32_t n_extra_arguments = 1; /* locked data */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DCubeTexture8*               in_self,
-                                                   D3DCUBEMAP_FACES                     in_face,
-                                                   UINT                                 in_level);
-                static void on_call_finished      (const bool&                          in_is_success,
-                                                   IDirect3DCubeTexture8*               in_self,
-                                                   D3DCUBEMAP_FACES                     in_face,
-                                                   UINT                                 in_level);
+                /* Stub */
             };
 
             template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_CLEAR> : public HookPolicyBase
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_CLEAR> : public Interception::Hooks::Common::D3DClearPolicy<IDirect3DDevice8, D3DRECT>
             {
-                static const uint32_t n_extra_arguments = 1; /* rectangles */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DDevice8*                    in_self,
-                                                   DWORD                                in_count,
-                                                   const D3DRECT*                       in_rects_ptr,
-                                                   DWORD                                in_flags,
-                                                   D3DCOLOR                             in_color,
-                                                   float                                in_z,
-                                                   DWORD                                in_stencil);
+                /* Stub */
             };
 
             template<>
@@ -164,264 +107,135 @@ namespace Interception
             };
 
             template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_DRAWINDEXEDPRIMITIVEUP> : public HookPolicyBase
-            {
-                static const uint32_t n_extra_arguments = 2; /* index data, vertex data */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DDevice8*                    in_self,
-                                                   D3DPRIMITIVETYPE                     in_primitive_type,
-                                                   UINT                                 in_min_vertex_index,
-                                                   UINT                                 in_n_vertex_indices,
-                                                   UINT                                 in_primitive_count,
-                                                   const void*                          in_index_data_ptr,
-                                                   D3DFORMAT                            in_index_data_format,
-                                                   const void*                          in_vertex_data_ptr,
-                                                   UINT                                 in_vertex_stride);
-            };
-
-            template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_DRAWPRIMITIVEUP> : public HookPolicyBase
-            {
-                static const uint32_t n_extra_arguments = 1; /* vertex data */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DDevice8*                    in_self,
-                                                   D3DPRIMITIVETYPE                     in_primitive_type,
-                                                   UINT                                 in_primitive_count,
-                                                   const void*                          in_vertex_data_ptr,
-                                                   UINT                                 in_vertex_stride);
-            };
-
-            template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_DRAWRECTPATCH> : public HookPolicyBase
-            {
-                static const uint32_t n_extra_arguments = 1; /* segment counts */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DDevice8*                    in_self,
-                                                   UINT                                 in_handle,
-                                                   const float*                         in_n_segments_ptr,
-                                                   const D3DRECTPATCH_INFO*             in_rect_patch_info_ptr);
-            };
-
-            template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_DRAWTRIPATCH> : public HookPolicyBase
-            {
-                static const uint32_t n_extra_arguments = 1; /* segment counts */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DDevice8*                    in_self,
-                                                   UINT                                 in_handle,
-                                                   const float*                         in_n_segments_ptr,
-                                                   const D3DTRIPATCH_INFO*              in_tri_patch_info_ptr);
-            };
-
-            template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_PRESENT> : public PresentHookPolicy<IDirect3DDevice8>
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_DRAWINDEXEDPRIMITIVEUP> : public Interception::Hooks::Common::D3DDrawIndexedPrimitiveUPPolicy<IDirect3DDevice8, D3DPRIMITIVETYPE>
             {
                 /* Stub */
             };
 
             template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETCLIPPLANE> : public HookPolicyBase
-            {
-                static const uint32_t n_extra_arguments = 1; /* the plane */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DDevice8*                    in_self,
-                                                   DWORD                                in_index,
-                                                   const float*                         in_plane_ptr);
-            };
-
-            template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETPALETTEENTRIES> : public HookPolicyBase
-            {
-                static const uint32_t n_extra_arguments = 1; /* entries */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DDevice8*                    in_self,
-                                                   UINT                                 in_palette_number,
-                                                   const PALETTEENTRY*                  in_entries_ptr);
-            };
-
-            template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETPIXELSHADERCONSTANT> : public HookPolicyBase
-            {
-                static const uint32_t n_extra_arguments = 1; /* constants */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DDevice8*                    in_self,
-                                                   DWORD                                in_register,
-                                                   const void*                          in_constant_data_ptr,
-                                                   DWORD                                in_constant_count);
-            };
-
-            template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETVERTEXSHADERCONSTANT> : public HookPolicyBase
-            {
-                static const uint32_t n_extra_arguments = 1; /* constants */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DDevice8*                    in_self,
-                                                   DWORD                                in_register,
-                                                   const void*                          in_constant_data_ptr,
-                                                   DWORD                                in_constant_count);
-            };
-
-            template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DINDEXBUFFER8_LOCK> : public HookPolicyBase
-            {
-                static void on_call_finished(const bool&            in_is_success,
-                                             IDirect3DIndexBuffer8* in_self,
-                                             UINT                   in_offset_to_lock,
-                                             UINT                   in_size_to_lock,
-                                             BYTE**                 in_data_ptr_ptr,
-                                             DWORD                  in_flags);
-            };
-
-            template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DINDEXBUFFER8_UNLOCK> : public HookPolicyBase
-            {
-                static const uint32_t n_extra_arguments = 1; /* locked data */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DIndexBuffer8*               in_self);
-                static void on_call_finished      (const bool&                          in_is_success,
-                                                   IDirect3DIndexBuffer8*               in_self);
-            };
-
-            template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DSURFACE8_LOCKRECT> : public HookPolicyBase
-            {
-                static const uint32_t n_extra_arguments = 1; /* locked rectangle */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DSurface8*                   in_self,
-                                                   D3DLOCKED_RECT*                      in_locked_rect_ptr,
-                                                   const RECT*                          in_rect_ptr,
-                                                   DWORD                                in_flags);
-                static void on_call_finished      (const bool&                          in_is_success,
-                                                   IDirect3DSurface8*                   in_self,
-                                                   D3DLOCKED_RECT*                      in_locked_rect_ptr,
-                                                   const RECT*                          in_rect_ptr,
-                                                   DWORD                                in_flags);
-            };
-
-            template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DSURFACE8_UNLOCKRECT> : public HookPolicyBase
-            {
-                static const uint32_t n_extra_arguments = 1; /* locked data */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DSurface8*                   in_self);
-                static void on_call_finished      (const bool&                          in_is_success,
-                                                   IDirect3DSurface8*                   in_self);
-            };
-
-            template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DSWAPCHAIN8_PRESENT> : public PresentHookPolicy<IDirect3DSwapChain8>
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_DRAWPRIMITIVEUP> : public Interception::Hooks::Common::D3DDrawPrimitiveUPPolicy<IDirect3DDevice8, D3DPRIMITIVETYPE>
             {
                 /* Stub */
             };
 
             template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DTEXTURE8_LOCKRECT> : public HookPolicyBase
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_DRAWRECTPATCH> : public Interception::Hooks::Common::D3DDrawPatchPolicy<IDirect3DDevice8, D3DRECTPATCH_INFO, 4>
             {
-                static const uint32_t n_extra_arguments = 1; /* locked rectangle */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DTexture8*                   in_self,
-                                                   UINT                                 in_level,
-                                                   D3DLOCKED_RECT*                      in_locked_rect_ptr,
-                                                   const RECT*                          in_rect_ptr,
-                                                   DWORD                                in_flags);
-                static void on_call_finished      (const bool&                          in_is_success,
-                                                   IDirect3DTexture8*                   in_self,
-                                                   UINT                                 in_level,
-                                                   D3DLOCKED_RECT*                      in_locked_rect_ptr,
-                                                   const RECT*                          in_rect_ptr,
-                                                   DWORD                                in_flags);
+                /* Stub */
             };
 
             template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DTEXTURE8_UNLOCKRECT> : public HookPolicyBase
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_DRAWTRIPATCH> : public Interception::Hooks::Common::D3DDrawPatchPolicy<IDirect3DDevice8, D3DTRIPATCH_INFO, 3>
             {
-                static const uint32_t n_extra_arguments = 1; /* locked data */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DTexture8*                   in_self,
-                                                   UINT                                 in_level);
-                static void on_call_finished      (const bool&                          in_is_success,
-                                                   IDirect3DTexture8*                   in_self,
-                                                   UINT                                 in_level);
+                /* Stub */
             };
 
             template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVERTEXBUFFER8_LOCK> : public HookPolicyBase
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_PRESENT> : public Interception::Hooks::Common::D3DPresentPolicy<IDirect3DDevice8>
             {
-                static void on_call_finished(const bool&             in_is_success,
-                                             IDirect3DVertexBuffer8* in_self,
-                                             UINT                    in_offset_to_lock,
-                                             UINT                    in_size_to_lock,
-                                             BYTE**                  in_data_ptr_ptr,
-                                             DWORD                   in_flags);
+                /* Stub */
             };
 
             template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVERTEXBUFFER8_UNLOCK> : public HookPolicyBase
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETCLIPPLANE> : public Interception::Hooks::Common::D3DSetClipPlanePolicy<IDirect3DDevice8>
             {
-                static const uint32_t n_extra_arguments = 1; /* locked data */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DVertexBuffer8*              in_self);
-                static void on_call_finished      (const bool&                          in_is_success,
-                                                   IDirect3DVertexBuffer8*              in_self);
+                /* Stub */
             };
 
             template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVOLUME8_LOCKBOX> : public HookPolicyBase
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETPALETTEENTRIES> : public Interception::Hooks::Common::D3DSetPaletteEntriesPolicy<IDirect3DDevice8>
             {
-                static void on_call_finished(const bool&       in_is_success,
-                                             IDirect3DVolume8* in_self,
-                                             D3DLOCKED_BOX*    in_locked_box_ptr,
-                                             const D3DBOX*     in_box_ptr,
-                                             DWORD             in_flags);
+                /* Stub */
             };
 
             template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVOLUME8_UNLOCKBOX> : public HookPolicyBase
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETPIXELSHADERCONSTANT> : public Interception::Hooks::Common::D3DSetShaderConstantsPolicy<IDirect3DDevice8, DWORD, void, 4 * sizeof(float)>
             {
-                static const uint32_t n_extra_arguments = 1; /* locked data */
-
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DVolume8*                    in_self);
-                static void on_call_finished      (const bool&                          in_is_success,
-                                                   IDirect3DVolume8*                    in_self);
+                /* Stub */
             };
 
             template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVOLUMETEXTURE8_LOCKBOX> : public HookPolicyBase
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_SETVERTEXSHADERCONSTANT> : public Interception::Hooks::Common::D3DSetShaderConstantsPolicy<IDirect3DDevice8, DWORD, void, 4 * sizeof(float)>
             {
-                static void on_call_finished(const bool&              in_is_success,
-                                             IDirect3DVolumeTexture8* in_self,
-                                             UINT                     in_level,
-                                             D3DLOCKED_BOX*           in_locked_box_ptr,
-                                             const D3DBOX*            in_box_ptr,
-                                             DWORD                    in_flags);
+                /* Stub */
             };
 
             template<>
-            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVOLUMETEXTURE8_UNLOCKBOX> : public HookPolicyBase
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DINDEXBUFFER8_LOCK> : public Interception::Hooks::Common::D3DLockBufferPolicy<IDirect3DIndexBuffer8, D3DINDEXBUFFER_DESC, VTABLE_INDEX_IDIRECT3DINDEXBUFFER8_GETDESC, BYTE>
             {
-                static const uint32_t n_extra_arguments = 1; /* locked data */
+                /* Stub */
+            };
 
-                static void create_extra_arguments(APIInterceptor::APIFunctionArgument* out_arguments_ptr,
-                                                   IDirect3DVolumeTexture8*             in_self,
-                                                   UINT                                 in_level);
-                static void on_call_finished      (const bool&                          in_is_success,
-                                                   IDirect3DVolumeTexture8*             in_self,
-                                                   UINT                                 in_level);
+            template<>
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DINDEXBUFFER8_UNLOCK> : public Interception::Hooks::Common::D3DUnlockPolicy<IDirect3DIndexBuffer8>
+            {
+                /* Stub */
+            };
+
+            template<>
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DSURFACE8_LOCKRECT> : public Interception::Hooks::Common::D3DLockRectPolicy<IDirect3DSurface8, D3DSURFACE_DESC, VTABLE_INDEX_IDIRECT3DSURFACE8_GETDESC>
+            {
+                /* Stub */
+            };
+
+            template<>
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DSURFACE8_UNLOCKRECT> : public Interception::Hooks::Common::D3DUnlockPolicy<IDirect3DSurface8>
+            {
+                /* Stub */
+            };
+
+            template<>
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DSWAPCHAIN8_PRESENT> : public Interception::Hooks::Common::D3DPresentPolicy<IDirect3DSwapChain8>
+            {
+                /* Stub */
+            };
+
+            template<>
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DTEXTURE8_LOCKRECT> : public Interception::Hooks::Common::D3DLockRectPolicy<IDirect3DTexture8, D3DSURFACE_DESC, VTABLE_INDEX_IDIRECT3DTEXTURE8_GETLEVELDESC, UINT>
+            {
+                /* Stub */
+            };
+
+            template<>
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DTEXTURE8_UNLOCKRECT> : public Interception::Hooks::Common::D3DUnlockPolicy<IDirect3DTexture8, UINT>
+            {
+                /* Stub */
+            };
+
+            template<>
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVERTEXBUFFER8_LOCK> : public Interception::Hooks::Common::D3DLockBufferPolicy<IDirect3DVertexBuffer8, D3DVERTEXBUFFER_DESC, VTABLE_INDEX_IDIRECT3DVERTEXBUFFER8_GETDESC, BYTE>
+            {
+                /* Stub */
+            };
+
+            template<>
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVERTEXBUFFER8_UNLOCK> : public Interception::Hooks::Common::D3DUnlockPolicy<IDirect3DVertexBuffer8>
+            {
+                /* Stub */
+            };
+
+            template<>
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVOLUME8_LOCKBOX> : public Interception::Hooks::Common::D3DLockBoxPolicy<IDirect3DVolume8, D3DVOLUME_DESC, VTABLE_INDEX_IDIRECT3DVOLUME8_GETDESC>
+            {
+                /* Stub */
+            };
+
+            template<>
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVOLUME8_UNLOCKBOX> : public Interception::Hooks::Common::D3DUnlockPolicy<IDirect3DVolume8>
+            {
+                /* Stub */
+            };
+
+            template<>
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVOLUMETEXTURE8_LOCKBOX> : public Interception::Hooks::Common::D3DLockBoxPolicy<IDirect3DVolumeTexture8, D3DVOLUME_DESC, VTABLE_INDEX_IDIRECT3DVOLUMETEXTURE8_GETLEVELDESC, UINT>
+            {
+                /* Stub */
+            };
+
+            template<>
+            struct HookPolicy<APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DVOLUMETEXTURE8_UNLOCKBOX> : public Interception::Hooks::Common::D3DUnlockPolicy<IDirect3DVolumeTexture8, UINT>
+            {
+                /* Stub */
             };
         }
     }

@@ -14,7 +14,7 @@
 
 #define D3D8_TABLE(array) array, static_cast<uint32_t>(sizeof(array) / sizeof(array[0]) )
 
-/* The tables which D3D7 has the same (see shared_names.h). */
+/* The tables which D3D7 or D3D9 has the same (see shared_names.h). */
 #define D3D8_SHARED_TABLE(table) get_shared_name_table(SharedNameTable::table).table_ptr, get_shared_name_table(SharedNameTable::table).n_entries
 
 bool Capture::APIDumpPrinter::get_flag_name_table(const Interception::Hooks::D3D8::ValueKind& in_kind,
@@ -113,15 +113,6 @@ bool Capture::APIDumpPrinter::get_flag_name_table(const Interception::Hooks::D3D
 bool Capture::APIDumpPrinter::get_render_state_value_info(const uint32_t& in_render_state,
                                                            StateValueInfo* out_info_ptr)
 {
-    static const ValueNameEntry blend_op_name_array[] =
-    {
-        D3D8_NAMED_VALUE("D3DBLENDOP_ADD",         1),
-        D3D8_NAMED_VALUE("D3DBLENDOP_SUBTRACT",    2),
-        D3D8_NAMED_VALUE("D3DBLENDOP_REVSUBTRACT", 3),
-        D3D8_NAMED_VALUE("D3DBLENDOP_MIN",         4),
-        D3D8_NAMED_VALUE("D3DBLENDOP_MAX",         5),
-    };
-
     const auto set_info_func = [&](const StateValueFormat& in_format,
                                    const ValueNameEntry*   in_table_ptr,
                                    const uint32_t&         in_n_entries)
@@ -219,7 +210,7 @@ bool Capture::APIDumpPrinter::get_render_state_value_info(const uint32_t& in_ren
         case Interception::Hooks::D3D8::D3DRS_BLENDOP:
         {
             set_info_func(StateValueFormat::NAME,
-                          D3D8_TABLE(blend_op_name_array) );
+                          D3D8_SHARED_TABLE(BLEND_OP) );
 
             break;
         }
@@ -449,109 +440,11 @@ bool Capture::APIDumpPrinter::get_value_name_table(const Interception::Hooks::D3
                                                    const ValueNameEntry**                      out_table_ptr_ptr,
                                                    uint32_t*                                   out_n_entries_ptr)
 {
-    static const ValueNameEntry back_buffer_type_name_array[] =
-    {
-        D3D8_VALUE_NAME(D3DBACKBUFFER_TYPE_MONO),
-        D3D8_VALUE_NAME(D3DBACKBUFFER_TYPE_LEFT),
-        D3D8_VALUE_NAME(D3DBACKBUFFER_TYPE_RIGHT),
-    };
-
     static const ValueNameEntry basis_type_name_array[] =
     {
         D3D8_VALUE_NAME(D3DBASIS_BEZIER),
         D3D8_VALUE_NAME(D3DBASIS_BSPLINE),
         D3D8_VALUE_NAME(D3DBASIS_INTERPOLATE),
-    };
-
-    static const ValueNameEntry cube_map_face_name_array[] =
-    {
-        D3D8_VALUE_NAME(D3DCUBEMAP_FACE_POSITIVE_X),
-        D3D8_VALUE_NAME(D3DCUBEMAP_FACE_NEGATIVE_X),
-        D3D8_VALUE_NAME(D3DCUBEMAP_FACE_POSITIVE_Y),
-        D3D8_VALUE_NAME(D3DCUBEMAP_FACE_NEGATIVE_Y),
-        D3D8_VALUE_NAME(D3DCUBEMAP_FACE_POSITIVE_Z),
-        D3D8_VALUE_NAME(D3DCUBEMAP_FACE_NEGATIVE_Z),
-    };
-
-    static const ValueNameEntry device_type_name_array[] =
-    {
-        D3D8_VALUE_NAME(D3DDEVTYPE_HAL),
-        D3D8_VALUE_NAME(D3DDEVTYPE_REF),
-        D3D8_VALUE_NAME(D3DDEVTYPE_SW),
-    };
-
-    static const ValueNameEntry format_name_array[] =
-    {
-        D3D8_VALUE_NAME(D3DFMT_UNKNOWN),
-        D3D8_VALUE_NAME(D3DFMT_R8G8B8),
-        D3D8_VALUE_NAME(D3DFMT_A8R8G8B8),
-        D3D8_VALUE_NAME(D3DFMT_X8R8G8B8),
-        D3D8_VALUE_NAME(D3DFMT_R5G6B5),
-        D3D8_VALUE_NAME(D3DFMT_X1R5G5B5),
-        D3D8_VALUE_NAME(D3DFMT_A1R5G5B5),
-        D3D8_VALUE_NAME(D3DFMT_A4R4G4B4),
-        D3D8_VALUE_NAME(D3DFMT_R3G3B2),
-        D3D8_VALUE_NAME(D3DFMT_A8),
-        D3D8_VALUE_NAME(D3DFMT_A8R3G3B2),
-        D3D8_VALUE_NAME(D3DFMT_X4R4G4B4),
-        D3D8_VALUE_NAME(D3DFMT_A2B10G10R10),
-        D3D8_VALUE_NAME(D3DFMT_G16R16),
-        D3D8_VALUE_NAME(D3DFMT_A8P8),
-        D3D8_VALUE_NAME(D3DFMT_P8),
-        D3D8_VALUE_NAME(D3DFMT_L8),
-        D3D8_VALUE_NAME(D3DFMT_A8L8),
-        D3D8_VALUE_NAME(D3DFMT_A4L4),
-        D3D8_VALUE_NAME(D3DFMT_V8U8),
-        D3D8_VALUE_NAME(D3DFMT_L6V5U5),
-        D3D8_VALUE_NAME(D3DFMT_X8L8V8U8),
-        D3D8_VALUE_NAME(D3DFMT_Q8W8V8U8),
-        D3D8_VALUE_NAME(D3DFMT_V16U16),
-        D3D8_VALUE_NAME(D3DFMT_W11V11U10),
-        D3D8_VALUE_NAME(D3DFMT_A2W10V10U10),
-        D3D8_VALUE_NAME(D3DFMT_UYVY),
-        D3D8_VALUE_NAME(D3DFMT_YUY2),
-        D3D8_VALUE_NAME(D3DFMT_DXT1),
-        D3D8_VALUE_NAME(D3DFMT_DXT2),
-        D3D8_VALUE_NAME(D3DFMT_DXT3),
-        D3D8_VALUE_NAME(D3DFMT_DXT4),
-        D3D8_VALUE_NAME(D3DFMT_DXT5),
-        D3D8_VALUE_NAME(D3DFMT_D16_LOCKABLE),
-        D3D8_VALUE_NAME(D3DFMT_D32),
-        D3D8_VALUE_NAME(D3DFMT_D15S1),
-        D3D8_VALUE_NAME(D3DFMT_D24S8),
-        D3D8_VALUE_NAME(D3DFMT_D16),
-        D3D8_VALUE_NAME(D3DFMT_D24X8),
-        D3D8_VALUE_NAME(D3DFMT_D24X4S4),
-        D3D8_VALUE_NAME(D3DFMT_VERTEXDATA),
-        D3D8_VALUE_NAME(D3DFMT_INDEX16),
-        D3D8_VALUE_NAME(D3DFMT_INDEX32),
-    };
-
-    static const ValueNameEntry light_type_name_array[] =
-    {
-        D3D8_VALUE_NAME(D3DLIGHT_POINT),
-        D3D8_VALUE_NAME(D3DLIGHT_SPOT),
-        D3D8_VALUE_NAME(D3DLIGHT_DIRECTIONAL),
-    };
-
-    static const ValueNameEntry multisample_type_name_array[] =
-    {
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_NONE),
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_2_SAMPLES),
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_3_SAMPLES),
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_4_SAMPLES),
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_5_SAMPLES),
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_6_SAMPLES),
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_7_SAMPLES),
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_8_SAMPLES),
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_9_SAMPLES),
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_10_SAMPLES),
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_11_SAMPLES),
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_12_SAMPLES),
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_13_SAMPLES),
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_14_SAMPLES),
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_15_SAMPLES),
-        D3D8_VALUE_NAME(D3DMULTISAMPLE_16_SAMPLES),
     };
 
     static const ValueNameEntry order_type_name_array[] =
@@ -560,14 +453,6 @@ bool Capture::APIDumpPrinter::get_value_name_table(const Interception::Hooks::D3
         D3D8_VALUE_NAME(D3DORDER_QUADRATIC),
         D3D8_VALUE_NAME(D3DORDER_CUBIC),
         D3D8_VALUE_NAME(D3DORDER_QUINTIC),
-    };
-
-    static const ValueNameEntry pool_name_array[] =
-    {
-        D3D8_VALUE_NAME(D3DPOOL_DEFAULT),
-        D3D8_VALUE_NAME(D3DPOOL_MANAGED),
-        D3D8_VALUE_NAME(D3DPOOL_SYSTEMMEM),
-        D3D8_VALUE_NAME(D3DPOOL_SCRATCH),
     };
 
     static const ValueNameEntry render_state_type_name_array[] =
@@ -650,17 +535,6 @@ bool Capture::APIDumpPrinter::get_value_name_table(const Interception::Hooks::D3
         D3D8_VALUE_NAME(D3DRS_NORMALORDER),
     };
 
-    static const ValueNameEntry resource_type_name_array[] =
-    {
-        D3D8_VALUE_NAME(D3DRTYPE_SURFACE),
-        D3D8_VALUE_NAME(D3DRTYPE_VOLUME),
-        D3D8_VALUE_NAME(D3DRTYPE_TEXTURE),
-        D3D8_VALUE_NAME(D3DRTYPE_VOLUMETEXTURE),
-        D3D8_VALUE_NAME(D3DRTYPE_CUBETEXTURE),
-        D3D8_VALUE_NAME(D3DRTYPE_VERTEXBUFFER),
-        D3D8_VALUE_NAME(D3DRTYPE_INDEXBUFFER),
-    };
-
     static const ValueNameEntry swap_effect_name_array[] =
     {
         D3D8_VALUE_NAME(D3DSWAPEFFECT_DISCARD),
@@ -700,24 +574,6 @@ bool Capture::APIDumpPrinter::get_value_name_table(const Interception::Hooks::D3
         D3D8_VALUE_NAME(D3DTSS_RESULTARG),
     };
 
-    static const ValueNameEntry transform_state_type_name_array[] =
-    {
-        D3D8_VALUE_NAME(D3DTS_VIEW),
-        D3D8_VALUE_NAME(D3DTS_PROJECTION),
-        D3D8_VALUE_NAME(D3DTS_TEXTURE0),
-        D3D8_VALUE_NAME(D3DTS_TEXTURE1),
-        D3D8_VALUE_NAME(D3DTS_TEXTURE2),
-        D3D8_VALUE_NAME(D3DTS_TEXTURE3),
-        D3D8_VALUE_NAME(D3DTS_TEXTURE4),
-        D3D8_VALUE_NAME(D3DTS_TEXTURE5),
-        D3D8_VALUE_NAME(D3DTS_TEXTURE6),
-        D3D8_VALUE_NAME(D3DTS_TEXTURE7),
-        D3D8_VALUE_NAME(D3DTS_WORLD),
-        D3D8_VALUE_NAME(D3DTS_WORLD1),
-        D3D8_VALUE_NAME(D3DTS_WORLD2),
-        D3D8_VALUE_NAME(D3DTS_WORLD3),
-    };
-
     const auto set_table_func = [&](const ValueNameEntry* in_table_ptr,
                                     const uint32_t&       in_n_entries)
     {
@@ -731,7 +587,7 @@ bool Capture::APIDumpPrinter::get_value_name_table(const Interception::Hooks::D3
     {
         case Interception::Hooks::D3D8::ValueKind::BACK_BUFFER_TYPE:
         {
-            set_table_func(D3D8_TABLE(back_buffer_type_name_array) );
+            set_table_func(D3D8_SHARED_TABLE(BACK_BUFFER_TYPE) );
 
             break;
         }
@@ -745,35 +601,35 @@ bool Capture::APIDumpPrinter::get_value_name_table(const Interception::Hooks::D3
 
         case Interception::Hooks::D3D8::ValueKind::CUBE_MAP_FACE:
         {
-            set_table_func(D3D8_TABLE(cube_map_face_name_array) );
+            set_table_func(D3D8_SHARED_TABLE(CUBE_MAP_FACE) );
 
             break;
         }
 
         case Interception::Hooks::D3D8::ValueKind::DEVICE_TYPE:
         {
-            set_table_func(D3D8_TABLE(device_type_name_array) );
+            set_table_func(D3D8_SHARED_TABLE(DEVICE_TYPE) );
 
             break;
         }
 
         case Interception::Hooks::D3D8::ValueKind::FORMAT:
         {
-            set_table_func(D3D8_TABLE(format_name_array) );
+            set_table_func(D3D8_SHARED_TABLE(FORMAT) );
 
             break;
         }
 
         case Interception::Hooks::D3D8::ValueKind::LIGHT_TYPE:
         {
-            set_table_func(D3D8_TABLE(light_type_name_array) );
+            set_table_func(D3D8_SHARED_TABLE(LIGHT_TYPE) );
 
             break;
         }
 
         case Interception::Hooks::D3D8::ValueKind::MULTI_SAMPLE_TYPE:
         {
-            set_table_func(D3D8_TABLE(multisample_type_name_array) );
+            set_table_func(D3D8_SHARED_TABLE(MULTI_SAMPLE_TYPE) );
 
             break;
         }
@@ -787,7 +643,7 @@ bool Capture::APIDumpPrinter::get_value_name_table(const Interception::Hooks::D3
 
         case Interception::Hooks::D3D8::ValueKind::POOL:
         {
-            set_table_func(D3D8_TABLE(pool_name_array) );
+            set_table_func(D3D8_SHARED_TABLE(POOL) );
 
             break;
         }
@@ -808,7 +664,7 @@ bool Capture::APIDumpPrinter::get_value_name_table(const Interception::Hooks::D3
 
         case Interception::Hooks::D3D8::ValueKind::RESOURCE_TYPE:
         {
-            set_table_func(D3D8_TABLE(resource_type_name_array) );
+            set_table_func(D3D8_SHARED_TABLE(RESOURCE_TYPE) );
 
             break;
         }
@@ -836,7 +692,7 @@ bool Capture::APIDumpPrinter::get_value_name_table(const Interception::Hooks::D3
 
         case Interception::Hooks::D3D8::ValueKind::TRANSFORM_STATE_TYPE:
         {
-            set_table_func(D3D8_TABLE(transform_state_type_name_array) );
+            set_table_func(D3D8_SHARED_TABLE(TRANSFORM_STATE_TYPE) );
 
             break;
         }

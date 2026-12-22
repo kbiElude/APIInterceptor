@@ -17,7 +17,7 @@ DirectDraw 7 with Direct3D 7, and Direct3D 8, have the deepest sets of hooks: th
 | `APIDumpPrinter` | Prints a workload as text, every call with every input and result. |
 | `ReplayEngineDLL` + `ReplayPlayer` | Execute the calls of a workload again, without the program, in a window. Useful to check a capture. |
 | `InjectionLauncher` | Library that starts any program with a DLL in it (reads the architecture, injects with Detours while the program is suspended). |
-| `D3D7Utils`, `D3D8Utils`, `OpenGLUtils` | What is known about an API besides its hooks: interfaces, methods, argument kinds, readers of values. |
+| `D3D7Utils`, `D3D8Utils`, `D3DUtils`, `OpenGLUtils` | What is known about an API besides its hooks: interfaces, methods, argument kinds, readers of values. |
 
 ## What happens to one call
 

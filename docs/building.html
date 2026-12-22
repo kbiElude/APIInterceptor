@@ -35,11 +35,11 @@ build.bat --debug            :: Debug instead of Release</code></pre>
 <p>Test data is in <code>src/tests/data</code> and is not collected.</p>
 
 <h2>Source layout</h2>
-<p>Public headers are in <code>include/</code> and sources in <code>src/</code>; both have the same groups, and a module is <code>include/&lt;Group&gt;/&lt;Module&gt;</code> and <code>src/&lt;Group&gt;/&lt;Module&gt;</code>. An include names the group: <code>#include "interception/hooks/D3D8/types.h"</code>. The namespaces follow the same path: a class of the D3D8 module is <code>Interception::Hooks::D3D8::Foo</code>, one of the replay engine is <code>Replay::ReplayEngineDLL::Foo</code>. The exceptions are <code>Common</code>, whose namespace is <code>APIInterceptor</code>, and the tests, in <code>Tests</code>. The two utility modules of the interceptor core have namespaces of their own, <code>Interception::Core::D3D8Utils</code> and <code>Interception::Core::OpenGLUtils</code>.</p>
+<p>Public headers are in <code>include/</code> and sources in <code>src/</code>; both have the same groups, and a module is <code>include/&lt;Group&gt;/&lt;Module&gt;</code> and <code>src/&lt;Group&gt;/&lt;Module&gt;</code>. An include names the group: <code>#include "interception/hooks/D3D8/types.h"</code>. The namespaces follow the same path: a class of the D3D8 module is <code>Interception::Hooks::D3D8::Foo</code>, one of the replay engine is <code>Replay::ReplayEngineDLL::Foo</code>. The exceptions are <code>Common</code>, whose namespace is <code>APIInterceptor</code>, and the tests, in <code>Tests</code>. The utility modules of the interceptor core have namespaces of their own, e.g. <code>Interception::Core::D3D8Utils</code>.</p>
 <table>
 <tr><th>Group</th><th>Modules</th></tr>
 <tr><td><code>interception/hooks</code></td><td>D3D7, D3D8, GDI32, HooksCommon, Kernel32, OpenGL, User32, WGL</td></tr>
-<tr><td><code>interception/core</code></td><td>D3D7Utils, D3D8Utils, OpenGLUtils</td></tr>
+<tr><td><code>interception/core</code></td><td>D3D7Utils, D3D8Utils, D3DUtils, OpenGLUtils</td></tr>
 <tr><td><code>Capture</code></td><td>APIDumper, APIDumperDLL, APIDumpLoader, APIDumpNames, APIDumpPrinter, InjectionLauncher</td></tr>
 <tr><td><code>Replay</code></td><td>ReplayEngineCore, ReplayEngineDLL, ReplayPlayer, ReplayPlayerSupport</td></tr>
 <tr><td><code>Common</code>, <code>Tests</code></td><td>the types and the interceptor core everything shares; the tests (in <code>src/</code> only)</td></tr>
@@ -61,7 +61,7 @@ build.bat --debug            :: Debug instead of Release</code></pre>
 <h2 id="package">Installed package</h2>
 <p>The static libraries can also be installed and found by <code>find_package(APIInterceptor)</code>:</p>
 <pre>cmake --install &lt;build dir&gt; --config Release --component Development --prefix &lt;prefix&gt;</pre>
-<p>The package exports <code>APIInterceptor::APIDumpLoader</code>, <code>APIInterceptor::D3D7Utils</code>, <code>APIInterceptor::D3D8Utils</code>, <code>APIInterceptor::InjectionLauncher</code> (and the Detours and Zstd libraries they use), with their headers. The hooks themselves (the <code>APIInterceptor</code> object library) are built through <code>add_subdirectory</code>, since a DLL that is injected has to contain them.</p>
+<p>The package exports <code>APIInterceptor::APIDumpLoader</code>, <code>APIInterceptor::D3D7Utils</code>, <code>APIInterceptor::D3D8Utils</code>, <code>APIInterceptor::D3DUtils</code>, <code>APIInterceptor::InjectionLauncher</code> (and the Detours and Zstd libraries they use), with their headers. The hooks themselves (the <code>APIInterceptor</code> object library) are built through <code>add_subdirectory</code>, since a DLL that is injected has to contain them.</p>
 
 <h2 id="conventions">Code conventions</h2>
 <ul>

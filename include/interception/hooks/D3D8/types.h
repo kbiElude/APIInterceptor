@@ -10,6 +10,7 @@
 
 #include "common/types.h"
 #include "interception/core/common/signature_info.h"
+#include "interception/hooks/common/d3d_types.h"
 #include "interception/hooks/common/types.h"
 #include <Windows.h>
 #include <cstdint>
@@ -22,6 +23,44 @@ namespace Interception
     {
         namespace D3D8
         {
+            /* What Direct3D 9 has the same (see common/d3d_types.h). */
+            #define D3D_ENUM_BEGIN(name)        using Interception::Hooks::Common::name;
+            #define D3D_ENUM_END
+            #define D3D_ENUM_VALUE(name, value) using Interception::Hooks::Common::name;
+            #include "interception/hooks/common/d3d_enums.inl"
+            #undef D3D_ENUM_VALUE
+            #undef D3D_ENUM_END
+            #undef D3D_ENUM_BEGIN
+
+            #define D3D_FLAG(name, value) using Interception::Hooks::Common::name;
+            #include "interception/hooks/common/d3d_flags.inl"
+            #undef D3D_FLAG
+
+            #define D3D_FORMAT(name, value) using Interception::Hooks::Common::name;
+            #include "interception/hooks/common/d3d_formats.inl"
+            #undef D3D_FORMAT
+
+            typedef Interception::Hooks::Common::D3DBOX                        D3DBOX;
+            typedef Interception::Hooks::Common::D3DCLIPSTATUS                 D3DCLIPSTATUS8;
+            typedef Interception::Hooks::Common::D3DCOLORVALUE                 D3DCOLORVALUE;
+            typedef Interception::Hooks::Common::D3DDEVICE_CREATION_PARAMETERS D3DDEVICE_CREATION_PARAMETERS;
+            typedef Interception::Hooks::Common::D3DDISPLAYMODE                D3DDISPLAYMODE;
+            typedef Interception::Hooks::Common::D3DFORMAT                     D3DFORMAT;
+            typedef Interception::Hooks::Common::D3DGAMMARAMP                  D3DGAMMARAMP;
+            typedef Interception::Hooks::Common::D3DINDEXBUFFER_DESC           D3DINDEXBUFFER_DESC;
+            typedef Interception::Hooks::Common::D3DLIGHT                      D3DLIGHT8;
+            typedef Interception::Hooks::Common::D3DLOCKED_BOX                 D3DLOCKED_BOX;
+            typedef Interception::Hooks::Common::D3DLOCKED_RECT                D3DLOCKED_RECT;
+            typedef Interception::Hooks::Common::D3DMATERIAL                   D3DMATERIAL8;
+            typedef Interception::Hooks::Common::D3DMATRIX                     D3DMATRIX;
+            typedef Interception::Hooks::Common::D3DRASTER_STATUS              D3DRASTER_STATUS;
+            typedef Interception::Hooks::Common::D3DRECT                       D3DRECT;
+            typedef Interception::Hooks::Common::D3DRECTPATCH_INFO             D3DRECTPATCH_INFO;
+            typedef Interception::Hooks::Common::D3DTRIPATCH_INFO              D3DTRIPATCH_INFO;
+            typedef Interception::Hooks::Common::D3DVECTOR                     D3DVECTOR;
+            typedef Interception::Hooks::Common::D3DVERTEXBUFFER_DESC          D3DVERTEXBUFFER_DESC;
+            typedef Interception::Hooks::Common::D3DVIEWPORT                   D3DVIEWPORT8;
+
             struct D3DADAPTER_IDENTIFIER8
             {
                 char          Driver[512];
@@ -35,66 +74,7 @@ namespace Interception
                 DWORD         WHQLLevel;
             };
 
-            enum D3DBACKBUFFER_TYPE
-            {
-                D3DBACKBUFFER_TYPE_MONO        = 0,
-                D3DBACKBUFFER_TYPE_LEFT        = 1,
-                D3DBACKBUFFER_TYPE_RIGHT       = 2,
-                D3DBACKBUFFER_TYPE_FORCE_DWORD = 0x7fffffff
-            };
-
-            enum D3DBASISTYPE
-            {
-                D3DBASIS_BEZIER      = 0,
-                D3DBASIS_BSPLINE     = 1,
-                D3DBASIS_INTERPOLATE = 2,
-                D3DBASIS_FORCE_DWORD = 0x7fffffff
-            };
-
-            struct D3DBOX
-            {
-                UINT Left;
-                UINT Top;
-                UINT Right;
-                UINT Bottom;
-                UINT Front;
-                UINT Back;
-            };
-
-            struct D3DCLIPSTATUS8
-            {
-                DWORD ClipUnion;
-                DWORD ClipIntersection;
-            };
-
             typedef DWORD D3DCOLOR;
-
-            struct D3DCOLORVALUE
-            {
-                float r;
-                float g;
-                float b;
-                float a;
-            };
-
-            enum D3DCUBEMAP_FACES
-            {
-                D3DCUBEMAP_FACE_POSITIVE_X  = 0,
-                D3DCUBEMAP_FACE_NEGATIVE_X  = 1,
-                D3DCUBEMAP_FACE_POSITIVE_Y  = 2,
-                D3DCUBEMAP_FACE_NEGATIVE_Y  = 3,
-                D3DCUBEMAP_FACE_POSITIVE_Z  = 4,
-                D3DCUBEMAP_FACE_NEGATIVE_Z  = 5,
-                D3DCUBEMAP_FACE_FORCE_DWORD = 0xffffffff
-            };
-
-            enum D3DDEVTYPE
-            {
-                D3DDEVTYPE_HAL         = 1,
-                D3DDEVTYPE_REF         = 2,
-                D3DDEVTYPE_SW          = 3,
-                D3DDEVTYPE_FORCE_DWORD = 0xffffffff
-            };
 
             struct D3DCAPS8
             {
@@ -154,187 +134,6 @@ namespace Interception
             };
 
             static_assert(sizeof(D3DCAPS8) == 212, "D3DCAPS8 layout mismatch");
-
-            struct D3DDEVICE_CREATION_PARAMETERS
-            {
-                UINT       AdapterOrdinal;
-                D3DDEVTYPE DeviceType;
-                HWND       hFocusWindow;
-                DWORD      BehaviorFlags;
-            };
-
-            enum D3DFORMAT
-            {
-                D3DFMT_UNKNOWN       = 0,
-                D3DFMT_R8G8B8        = 20,
-                D3DFMT_A8R8G8B8      = 21,
-                D3DFMT_X8R8G8B8      = 22,
-                D3DFMT_R5G6B5        = 23,
-                D3DFMT_X1R5G5B5      = 24,
-                D3DFMT_A1R5G5B5      = 25,
-                D3DFMT_A4R4G4B4      = 26,
-                D3DFMT_R3G3B2        = 27,
-                D3DFMT_A8            = 28,
-                D3DFMT_A8R3G3B2      = 29,
-                D3DFMT_X4R4G4B4      = 30,
-                D3DFMT_A2B10G10R10   = 31,
-                D3DFMT_G16R16        = 34,
-                D3DFMT_A8P8          = 40,
-                D3DFMT_P8            = 41,
-                D3DFMT_L8            = 50,
-                D3DFMT_A8L8          = 51,
-                D3DFMT_A4L4          = 52,
-                D3DFMT_V8U8          = 60,
-                D3DFMT_L6V5U5        = 61,
-                D3DFMT_X8L8V8U8      = 62,
-                D3DFMT_Q8W8V8U8      = 63,
-                D3DFMT_V16U16        = 64,
-                D3DFMT_W11V11U10     = 65,
-                D3DFMT_A2W10V10U10   = 67,
-                D3DFMT_UYVY          = 0x59565955, /* 'UYVY' */
-                D3DFMT_YUY2          = 0x32595559, /* 'YUY2' */
-                D3DFMT_DXT1          = 0x31545844, /* 'DXT1' */
-                D3DFMT_DXT2          = 0x32545844, /* 'DXT2' */
-                D3DFMT_DXT3          = 0x33545844, /* 'DXT3' */
-                D3DFMT_DXT4          = 0x34545844, /* 'DXT4' */
-                D3DFMT_DXT5          = 0x35545844, /* 'DXT5' */
-                D3DFMT_D16_LOCKABLE  = 70,
-                D3DFMT_D32           = 71,
-                D3DFMT_D15S1         = 73,
-                D3DFMT_D24S8         = 75,
-                D3DFMT_D16           = 80,
-                D3DFMT_D24X8         = 77,
-                D3DFMT_D24X4S4       = 79,
-                D3DFMT_VERTEXDATA    = 100,
-                D3DFMT_INDEX16       = 101,
-                D3DFMT_INDEX32       = 102,
-                D3DFMT_FORCE_DWORD   = 0xffffffff
-            };
-
-            struct D3DDISPLAYMODE
-            {
-                UINT      Width;
-                UINT      Height;
-                UINT      RefreshRate;
-                D3DFORMAT Format;
-            };
-
-            struct D3DGAMMARAMP
-            {
-                WORD red  [256];
-                WORD green[256];
-                WORD blue [256];
-            };
-
-            enum D3DLIGHTTYPE
-            {
-                D3DLIGHT_POINT       = 1,
-                D3DLIGHT_SPOT        = 2,
-                D3DLIGHT_DIRECTIONAL = 3,
-                D3DLIGHT_FORCE_DWORD = 0x7fffffff
-            };
-
-            struct D3DLOCKED_BOX
-            {
-                INT   RowPitch;
-                INT   SlicePitch;
-                void* pBits;
-            };
-
-            struct D3DLOCKED_RECT
-            {
-                INT   Pitch;
-                void* pBits;
-            };
-
-            struct D3DMATERIAL8
-            {
-                D3DCOLORVALUE Diffuse;
-                D3DCOLORVALUE Ambient;
-                D3DCOLORVALUE Specular;
-                D3DCOLORVALUE Emissive;
-                float         Power;
-            };
-
-            struct D3DMATRIX
-            {
-                float m[4][4];
-            };
-
-            enum D3DMULTISAMPLE_TYPE
-            {
-                D3DMULTISAMPLE_NONE        = 0,
-                D3DMULTISAMPLE_2_SAMPLES   = 2,
-                D3DMULTISAMPLE_3_SAMPLES   = 3,
-                D3DMULTISAMPLE_4_SAMPLES   = 4,
-                D3DMULTISAMPLE_5_SAMPLES   = 5,
-                D3DMULTISAMPLE_6_SAMPLES   = 6,
-                D3DMULTISAMPLE_7_SAMPLES   = 7,
-                D3DMULTISAMPLE_8_SAMPLES   = 8,
-                D3DMULTISAMPLE_9_SAMPLES   = 9,
-                D3DMULTISAMPLE_10_SAMPLES  = 10,
-                D3DMULTISAMPLE_11_SAMPLES  = 11,
-                D3DMULTISAMPLE_12_SAMPLES  = 12,
-                D3DMULTISAMPLE_13_SAMPLES  = 13,
-                D3DMULTISAMPLE_14_SAMPLES  = 14,
-                D3DMULTISAMPLE_15_SAMPLES  = 15,
-                D3DMULTISAMPLE_16_SAMPLES  = 16,
-                D3DMULTISAMPLE_FORCE_DWORD = 0x7fffffff
-            };
-
-            enum D3DORDERTYPE
-            {
-                D3DORDER_LINEAR      = 1,
-                D3DORDER_QUADRATIC   = 2,
-                D3DORDER_CUBIC       = 3,
-                D3DORDER_QUINTIC     = 5,
-                D3DORDER_FORCE_DWORD = 0x7fffffff
-            };
-
-            enum D3DPOOL
-            {
-                D3DPOOL_DEFAULT     = 0,
-                D3DPOOL_MANAGED     = 1,
-                D3DPOOL_SYSTEMMEM   = 2,
-                D3DPOOL_SCRATCH     = 3,
-                D3DPOOL_FORCE_DWORD = 0x7fffffff
-            };
-
-            enum D3DPRIMITIVETYPE
-            {
-                D3DPT_POINTLIST     = 1,
-                D3DPT_LINELIST      = 2,
-                D3DPT_LINESTRIP     = 3,
-                D3DPT_TRIANGLELIST  = 4,
-                D3DPT_TRIANGLESTRIP = 5,
-                D3DPT_TRIANGLEFAN   = 6,
-                D3DPT_FORCE_DWORD   = 0x7fffffff
-            };
-
-            struct D3DRASTER_STATUS
-            {
-                BOOL InVBlank;
-                UINT ScanLine;
-            };
-
-            struct D3DRECT
-            {
-                LONG x1;
-                LONG y1;
-                LONG x2;
-                LONG y2;
-            };
-
-            struct D3DRECTPATCH_INFO
-            {
-                UINT          StartVertexOffsetWidth;
-                UINT          StartVertexOffsetHeight;
-                UINT          Width;
-                UINT          Height;
-                UINT          Stride;
-                D3DBASISTYPE  Basis;
-                D3DORDERTYPE  Order;
-            };
 
             enum D3DRENDERSTATETYPE
             {
@@ -417,35 +216,6 @@ namespace Interception
                 D3DRS_FORCE_DWORD               = 0x7fffffff
             };
 
-            enum D3DRESOURCETYPE
-            {
-                D3DRTYPE_SURFACE       = 1,
-                D3DRTYPE_VOLUME        = 2,
-                D3DRTYPE_TEXTURE       = 3,
-                D3DRTYPE_VOLUMETEXTURE = 4,
-                D3DRTYPE_CUBETEXTURE   = 5,
-                D3DRTYPE_VERTEXBUFFER  = 6,
-                D3DRTYPE_INDEXBUFFER   = 7,
-                D3DRTYPE_FORCE_DWORD   = 0x7fffffff
-            };
-
-            struct D3DINDEXBUFFER_DESC
-            {
-                D3DFORMAT       Format;
-                D3DRESOURCETYPE Type;
-                DWORD           Usage;
-                D3DPOOL         Pool;
-                UINT            Size;
-            };
-
-            enum D3DSTATEBLOCKTYPE
-            {
-                D3DSBT_ALL         = 1,
-                D3DSBT_PIXELSTATE  = 2,
-                D3DSBT_VERTEXSTATE = 3,
-                D3DSBT_FORCE_DWORD = 0xffffffff
-            };
-
             struct D3DSURFACE_DESC
             {
                 D3DFORMAT           Format;
@@ -516,77 +286,6 @@ namespace Interception
                 D3DTSS_FORCE_DWORD           = 0x7fffffff
             };
 
-            enum D3DTRANSFORMSTATETYPE
-            {
-                D3DTS_VIEW        = 2,
-                D3DTS_PROJECTION  = 3,
-                D3DTS_TEXTURE0    = 16,
-                D3DTS_TEXTURE1    = 17,
-                D3DTS_TEXTURE2    = 18,
-                D3DTS_TEXTURE3    = 19,
-                D3DTS_TEXTURE4    = 20,
-                D3DTS_TEXTURE5    = 21,
-                D3DTS_TEXTURE6    = 22,
-                D3DTS_TEXTURE7    = 23,
-                D3DTS_WORLD       = 256,
-                D3DTS_WORLD1      = 257,
-                D3DTS_WORLD2      = 258,
-                D3DTS_WORLD3      = 259,
-                D3DTS_FORCE_DWORD = 0x7fffffff
-            };
-
-            struct D3DTRIPATCH_INFO
-            {
-                UINT         StartVertexOffset;
-                UINT         NumVertices;
-                D3DBASISTYPE Basis;
-                D3DORDERTYPE Order;
-            };
-
-            struct D3DVECTOR
-            {
-                float x;
-                float y;
-                float z;
-            };
-
-            struct D3DLIGHT8
-            {
-                D3DLIGHTTYPE  Type;
-                D3DCOLORVALUE Diffuse;
-                D3DCOLORVALUE Specular;
-                D3DCOLORVALUE Ambient;
-                D3DVECTOR     Position;
-                D3DVECTOR     Direction;
-                float         Range;
-                float         Falloff;
-                float         Attenuation0;
-                float         Attenuation1;
-                float         Attenuation2;
-                float         Theta;
-                float         Phi;
-            };
-
-            struct D3DVERTEXBUFFER_DESC
-            {
-                D3DFORMAT       Format;
-                D3DRESOURCETYPE Type;
-                DWORD           Usage;
-                D3DPOOL         Pool;
-                UINT            Size;
-                DWORD           FVF;
-            };
-
-            struct D3DVIEWPORT8
-            {
-                DWORD X;
-                DWORD Y;
-                DWORD Width;
-                DWORD Height;
-                float MinZ;
-                float MaxZ;
-            };
-
             struct D3DVOLUME_DESC
             {
                 D3DFORMAT       Format;
@@ -624,9 +323,6 @@ namespace Interception
                 COUNT,
                 UNKNOWN = COUNT
             };
-
-            /* A locked region of a resource, as handed out to the application. */
-            typedef Interception::Hooks::Common::LockRecord LockRecord;
 
             struct MethodInfo
             {
@@ -736,50 +432,8 @@ namespace Interception
                 #include "interception/hooks/D3D8/d3d8_methods.inl"
                 #undef D3D8_METHOD
             };
+
             /* Flags. */
-            const DWORD D3DCLEAR_TARGET  = 0x00000001;
-            const DWORD D3DCLEAR_ZBUFFER = 0x00000002;
-            const DWORD D3DCLEAR_STENCIL = 0x00000004;
-
-            const DWORD D3DCREATE_FPU_PRESERVE              = 0x00000002;
-            const DWORD D3DCREATE_MULTITHREADED             = 0x00000004;
-            const DWORD D3DCREATE_PUREDEVICE                = 0x00000010;
-            const DWORD D3DCREATE_SOFTWARE_VERTEXPROCESSING = 0x00000020;
-            const DWORD D3DCREATE_HARDWARE_VERTEXPROCESSING = 0x00000040;
-            const DWORD D3DCREATE_MIXED_VERTEXPROCESSING     = 0x00000080;
-
-            const DWORD D3DFVF_RESERVED0         = 0x001;
-            const DWORD D3DFVF_POSITION_MASK     = 0x00E;
-            const DWORD D3DFVF_XYZ               = 0x002;
-            const DWORD D3DFVF_XYZRHW            = 0x004;
-            const DWORD D3DFVF_XYZB1             = 0x006;
-            const DWORD D3DFVF_XYZB2             = 0x008;
-            const DWORD D3DFVF_XYZB3             = 0x00a;
-            const DWORD D3DFVF_XYZB4             = 0x00c;
-            const DWORD D3DFVF_XYZB5             = 0x00e;
-            const DWORD D3DFVF_NORMAL            = 0x010;
-            const DWORD D3DFVF_PSIZE             = 0x020;
-            const DWORD D3DFVF_DIFFUSE           = 0x040;
-            const DWORD D3DFVF_SPECULAR          = 0x080;
-            const DWORD D3DFVF_TEXCOUNT_MASK     = 0xf00;
-            const DWORD D3DFVF_TEXCOUNT_SHIFT    = 8;
-            const DWORD D3DFVF_TEX0              = 0x000;
-            const DWORD D3DFVF_TEX1              = 0x100;
-            const DWORD D3DFVF_TEX2              = 0x200;
-            const DWORD D3DFVF_TEX3              = 0x300;
-            const DWORD D3DFVF_TEX4              = 0x400;
-            const DWORD D3DFVF_TEX5              = 0x500;
-            const DWORD D3DFVF_TEX6              = 0x600;
-            const DWORD D3DFVF_TEX7              = 0x700;
-            const DWORD D3DFVF_TEX8              = 0x800;
-            const DWORD D3DFVF_LASTBETA_UBYTE4   = 0x1000;
-
-            const DWORD D3DLOCK_READONLY        = 0x00000010;
-            const DWORD D3DLOCK_NOSYSLOCK       = 0x00000800;
-            const DWORD D3DLOCK_NOOVERWRITE     = 0x00001000;
-            const DWORD D3DLOCK_DISCARD         = 0x00002000;
-            const DWORD D3DLOCK_NO_DIRTY_UPDATE = 0x00008000;
-
             const DWORD D3DPRESENT_INTERVAL_DEFAULT   = 0x00000000;
             const DWORD D3DPRESENT_INTERVAL_ONE       = 0x00000001;
             const DWORD D3DPRESENT_INTERVAL_TWO       = 0x00000002;
@@ -788,30 +442,6 @@ namespace Interception
             const DWORD D3DPRESENT_INTERVAL_IMMEDIATE = 0x80000000;
 
             const DWORD D3DPRESENTFLAG_LOCKABLE_BACKBUFFER = 0x00000001;
-
-            const DWORD D3DTA_SELECTMASK     = 0x0000000f;
-            const DWORD D3DTA_COMPLEMENT     = 0x00000010;
-            const DWORD D3DTA_ALPHAREPLICATE = 0x00000020;
-
-            const DWORD D3DTSS_TCI_INDEX_MASK                  = 0x0000ffff;
-            const DWORD D3DTSS_TCI_MODE_MASK                   = 0xffff0000;
-            const DWORD D3DTSS_TCI_PASSTHRU                    = 0x00000000;
-            const DWORD D3DTSS_TCI_CAMERASPACENORMAL           = 0x00010000;
-            const DWORD D3DTSS_TCI_CAMERASPACEPOSITION         = 0x00020000;
-            const DWORD D3DTSS_TCI_CAMERASPACEREFLECTIONVECTOR = 0x00030000;
-
-            const DWORD D3DTTFF_COUNT_MASK = 0x000000ff;
-            const DWORD D3DTTFF_PROJECTED  = 0x00000100;
-
-            const DWORD D3DUSAGE_RENDERTARGET       = 0x00000001;
-            const DWORD D3DUSAGE_DEPTHSTENCIL       = 0x00000002;
-            const DWORD D3DUSAGE_WRITEONLY          = 0x00000008;
-            const DWORD D3DUSAGE_SOFTWAREPROCESSING = 0x00000010;
-            const DWORD D3DUSAGE_DONOTCLIP          = 0x00000020;
-            const DWORD D3DUSAGE_POINTS             = 0x00000040;
-            const DWORD D3DUSAGE_RTPATCHES          = 0x00000080;
-            const DWORD D3DUSAGE_NPATCHES           = 0x00000100;
-            const DWORD D3DUSAGE_DYNAMIC            = 0x00000200;
         }
     }
 }

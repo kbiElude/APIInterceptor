@@ -2,21 +2,21 @@
  *
  * This code is licensed under MIT license (see LICENSE.txt for details)
  *
- * Captures the rectangles of a D3D8 Present call.
+ * Captures the rectangles of a Present call of Direct3D 8 or 9.
  */
-#ifndef D3D8_PRESENT_CAPTURE_H
-#define D3D8_PRESENT_CAPTURE_H
+#ifndef HOOKS_COMMON_D3D_PRESENT_CAPTURE_H
+#define HOOKS_COMMON_D3D_PRESENT_CAPTURE_H
 
 #include "common/api_function_argument.h"
-#include "interception/hooks/D3D8/types.h"
+#include <Windows.h>
 
 namespace Interception
 {
     namespace Hooks
     {
-        namespace D3D8
+        namespace Common
         {
-            class PresentCapture
+            class D3DPresentCapture
             {
             public:
                 /* Captures the rectangles of a Present call: the source and destination ones, and the dirty ones of the region
@@ -31,4 +31,4 @@ namespace Interception
     }
 }
 
-#endif /* D3D8_PRESENT_CAPTURE_H */
+#endif /* HOOKS_COMMON_D3D_PRESENT_CAPTURE_H */

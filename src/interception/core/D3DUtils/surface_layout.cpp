@@ -2,9 +2,9 @@
  *
  * This code is licensed under MIT license (see LICENSE.txt for details)
  */
-#include "interception/core/D3D8Utils/surface_layout.h"
+#include "interception/core/D3DUtils/surface_layout.h"
 
-void Interception::Core::D3D8Utils::get_surface_region_layout(const Interception::Hooks::D3D8::D3DFORMAT& in_format,
+void Interception::Core::D3DUtils::get_surface_region_layout(const Interception::Hooks::Common::D3DFORMAT& in_format,
                                                               const uint32_t&                             in_width,
                                                               const uint32_t&                             in_height,
                                                               uint32_t*                                   out_n_rows_ptr,
@@ -22,56 +22,56 @@ void Interception::Core::D3D8Utils::get_surface_region_layout(const Interception
 
     switch (in_format)
     {
-        case Interception::Hooks::D3D8::D3DFMT_DXT1:
+        case Interception::Hooks::Common::D3DFMT_DXT1:
         {
             n_block_bytes = DXT1_BLOCK_N_BYTES;
 
             break;
         }
 
-        case Interception::Hooks::D3D8::D3DFMT_DXT2:
-        case Interception::Hooks::D3D8::D3DFMT_DXT3:
-        case Interception::Hooks::D3D8::D3DFMT_DXT4:
-        case Interception::Hooks::D3D8::D3DFMT_DXT5:
+        case Interception::Hooks::Common::D3DFMT_DXT2:
+        case Interception::Hooks::Common::D3DFMT_DXT3:
+        case Interception::Hooks::Common::D3DFMT_DXT4:
+        case Interception::Hooks::Common::D3DFMT_DXT5:
         {
             n_block_bytes = DXT2_TO_5_BLOCK_N_BYTES;
 
             break;
         }
 
-        case Interception::Hooks::D3D8::D3DFMT_A8:
-        case Interception::Hooks::D3D8::D3DFMT_A4L4:
-        case Interception::Hooks::D3D8::D3DFMT_L8:
-        case Interception::Hooks::D3D8::D3DFMT_P8:
-        case Interception::Hooks::D3D8::D3DFMT_R3G3B2:
+        case Interception::Hooks::Common::D3DFMT_A8:
+        case Interception::Hooks::Common::D3DFMT_A4L4:
+        case Interception::Hooks::Common::D3DFMT_L8:
+        case Interception::Hooks::Common::D3DFMT_P8:
+        case Interception::Hooks::Common::D3DFMT_R3G3B2:
         {
             n_pixel_bytes = sizeof(uint8_t);
 
             break;
         }
 
-        case Interception::Hooks::D3D8::D3DFMT_A1R5G5B5:
-        case Interception::Hooks::D3D8::D3DFMT_A4R4G4B4:
-        case Interception::Hooks::D3D8::D3DFMT_A8L8:
-        case Interception::Hooks::D3D8::D3DFMT_A8P8:
-        case Interception::Hooks::D3D8::D3DFMT_A8R3G3B2:
-        case Interception::Hooks::D3D8::D3DFMT_D15S1:
-        case Interception::Hooks::D3D8::D3DFMT_D16:
-        case Interception::Hooks::D3D8::D3DFMT_D16_LOCKABLE:
-        case Interception::Hooks::D3D8::D3DFMT_L6V5U5:
-        case Interception::Hooks::D3D8::D3DFMT_R5G6B5:
-        case Interception::Hooks::D3D8::D3DFMT_UYVY:
-        case Interception::Hooks::D3D8::D3DFMT_V8U8:
-        case Interception::Hooks::D3D8::D3DFMT_X1R5G5B5:
-        case Interception::Hooks::D3D8::D3DFMT_X4R4G4B4:
-        case Interception::Hooks::D3D8::D3DFMT_YUY2:
+        case Interception::Hooks::Common::D3DFMT_A1R5G5B5:
+        case Interception::Hooks::Common::D3DFMT_A4R4G4B4:
+        case Interception::Hooks::Common::D3DFMT_A8L8:
+        case Interception::Hooks::Common::D3DFMT_A8P8:
+        case Interception::Hooks::Common::D3DFMT_A8R3G3B2:
+        case Interception::Hooks::Common::D3DFMT_D15S1:
+        case Interception::Hooks::Common::D3DFMT_D16:
+        case Interception::Hooks::Common::D3DFMT_D16_LOCKABLE:
+        case Interception::Hooks::Common::D3DFMT_L6V5U5:
+        case Interception::Hooks::Common::D3DFMT_R5G6B5:
+        case Interception::Hooks::Common::D3DFMT_UYVY:
+        case Interception::Hooks::Common::D3DFMT_V8U8:
+        case Interception::Hooks::Common::D3DFMT_X1R5G5B5:
+        case Interception::Hooks::Common::D3DFMT_X4R4G4B4:
+        case Interception::Hooks::Common::D3DFMT_YUY2:
         {
             n_pixel_bytes = sizeof(uint16_t);
 
             break;
         }
 
-        case Interception::Hooks::D3D8::D3DFMT_R8G8B8:
+        case Interception::Hooks::Common::D3DFMT_R8G8B8:
         {
             n_pixel_bytes = PIXEL_N_BYTES_24BIT;
 
@@ -101,7 +101,7 @@ void Interception::Core::D3D8Utils::get_surface_region_layout(const Interception
     *out_n_row_bytes_ptr = n_row_bytes;
 }
 
-uint32_t Interception::Core::D3D8Utils::get_surface_region_n_bytes(const Interception::Hooks::D3D8::D3DFORMAT& in_format,
+uint32_t Interception::Core::D3DUtils::get_surface_region_n_bytes(const Interception::Hooks::Common::D3DFORMAT& in_format,
                                                                    const uint32_t&                             in_width,
                                                                    const uint32_t&                             in_height,
                                                                    const uint32_t&                             in_pitch)

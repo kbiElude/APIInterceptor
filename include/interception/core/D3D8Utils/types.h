@@ -8,6 +8,7 @@
 #ifndef D3D8UTILS_TYPES_H
 #define D3D8UTILS_TYPES_H
 
+#include "interception/core/common/argument_category.h"
 #include "interception/hooks/D3D8/types.h"
 #include <type_traits>
 
@@ -66,13 +67,6 @@ namespace Interception
             template<typename T>
             using PointeeOf = Interception::Hooks::Common::PointeeOf<T>;
 
-            /* Integers which can be written through a pointer. */
-            template<typename T>
-            struct ScalarOutTraits
-            {
-                static const bool is_supported = false;
-            };
-
             /* Structures which are captured when passed by pointer. */
             template<typename T>
             struct StructTraits
@@ -109,14 +103,6 @@ namespace Interception
             D3D8_INTERFACE_TRAITS(Interception::Hooks::D3D8::IDirect3DVolume8,        IDIRECT3DVOLUME8,        VOLUME)
             D3D8_INTERFACE_TRAITS(Interception::Hooks::D3D8::IDirect3DVolumeTexture8, IDIRECT3DVOLUMETEXTURE8, VOLUME_TEXTURE)
             #undef D3D8_INTERFACE_TRAITS
-
-            #define D3D8_SCALAR_OUT_TRAITS(type) \
-                template<> struct ScalarOutTraits<type> { static const bool is_supported = true; };
-
-            D3D8_SCALAR_OUT_TRAITS(int)
-            D3D8_SCALAR_OUT_TRAITS(unsigned int)
-            D3D8_SCALAR_OUT_TRAITS(unsigned long)
-            #undef D3D8_SCALAR_OUT_TRAITS
 
             #define D3D8_STRUCT_TRAITS(type, kind_value, is_input_output_value) \
                 template<> struct StructTraits<type> \
@@ -169,46 +155,15 @@ namespace Interception
             D3D8_VALUE_KIND_OF(long,                     HRESULT)
             #undef D3D8_VALUE_KIND_OF
 
+            /* What is common to the COM-based APIs needs to know of the types (see common/argument_category.h and common/object_patcher.h). */
+            struct TypeTraits
+            {
+                template<typename T> using InterfaceTraits = D3D8Utils::InterfaceTraits<T>;
+                template<typename T> using StructTraits    = D3D8Utils::StructTraits<T>;
+            };
+
             template<typename T>
-            struct ArgumentCategoryOf
-            {
-                static const ArgumentCategory value = ArgumentCategory::SCALAR;
-            };
-
-            template<typename S>
-            struct ArgumentCategoryOf<const S*>
-            {
-                static const ArgumentCategory value = StructTraits<S>::is_captured ? ArgumentCategory::CONST_STRUCT
-                                                                                   : ArgumentCategory::SCALAR;
-            };
-
-            template<typename S>
-            struct ArgumentCategoryOf<S*>
-            {
-                static const ArgumentCategory value = StructTraits<S>::is_captured     ? ArgumentCategory::MUTABLE_STRUCT
-                                                    : InterfaceTraits<S>::is_object    ? ArgumentCategory::OBJECT
-                                                    : ScalarOutTraits<S>::is_supported ? ArgumentCategory::SCALAR_OUT
-                                                                                       : ArgumentCategory::SCALAR;
-            };
-
-            template<typename I>
-            struct ArgumentCategoryOf<I**>
-            {
-                static const ArgumentCategory value = InterfaceTraits<I>::is_object ? ArgumentCategory::OBJECT_OUT
-                                                                                    : ArgumentCategory::SCALAR;
-            };
-
-            template<>
-            struct ArgumentCategoryOf<void**>
-            {
-                static const ArgumentCategory value = ArgumentCategory::POINTER_OUT;
-            };
-
-            template<>
-            struct ArgumentCategoryOf<const GUID&>
-            {
-                static const ArgumentCategory value = ArgumentCategory::GUID;
-            };
+            using ArgumentCategoryOf = Interception::Core::Common::ArgumentCategoryOf<TypeTraits, T>;
         }
     }
 }

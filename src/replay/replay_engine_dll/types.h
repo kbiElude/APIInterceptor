@@ -5,6 +5,8 @@
 #ifndef REPLAYENGINEDLL_INTERNAL_TYPES_H
 #define REPLAYENGINEDLL_INTERNAL_TYPES_H
 
+#include "common/types.h"
+#include "interception/hooks/common/d3d_types.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -55,6 +57,8 @@ namespace Replay
             FIRST_TIME_ONLY /* once, in the first execution: what creates objects                     */
         };
 
+
+        /* What a lock gives access to. */
         enum class LockKind
         {
             BOX,
@@ -96,6 +100,58 @@ namespace Replay
             UNIFORM_BLOCK_INDEX,
             UNIFORM_LOCATION,
             VERTEX_ARRAY
+        };
+
+        /* An argument of a Direct3D method which points to data that the dumper stored in an argument after the method's own (see
+         * the hook policies of the API).
+         */
+        struct D3DExtraBinding
+        {
+            APIInterceptor::APIFunction function;
+            size_t                      n_argument;
+            size_t                      n_extra_argument;
+        };
+
+        /* An integer argument of a Direct3D method which is a handle that the replay gets from the API (a shader, a state block). */
+        struct D3DHandleBinding
+        {
+            APIInterceptor::APIFunction function;
+            bool                        is_output;
+            ObjectKind                  kind;
+            size_t                      n_argument;
+        };
+
+        /* Where the arguments of a Direct3D method that locks, or unlocks, are (NO_ARGUMENT for one the method does not have), and which
+         * slots of the vtable to call.
+         */
+        struct D3DLockSpec
+        {
+            static constexpr int NO_ARGUMENT = -1;
+
+            uint32_t                    desc_vtable_index;
+            APIInterceptor::APIFunction function;
+            bool                        is_unlock;
+            LockKind                    kind;
+            int                         n_face_argument;
+            int                         n_flags_argument;
+            int                         n_level_argument;
+            int                         n_locked_argument;
+            int                         n_offset_argument;
+            int                         n_region_argument;
+            int                         n_size_argument;
+            uint32_t                    vtable_index;
+        };
+
+        /* The size of a Direct3D resource, or of a level of it: what the replay needs of its description. A buffer has n_bytes only, and
+         * an image all but n_bytes.
+         */
+        struct D3DResourceSize
+        {
+            uint32_t                               depth   = 0;
+            Interception::Hooks::Common::D3DFORMAT format  = Interception::Hooks::Common::D3DFMT_UNKNOWN;
+            uint32_t                               height  = 0;
+            uint32_t                               n_bytes = 0;
+            uint32_t                               width   = 0;
         };
 
         namespace GLRestore
