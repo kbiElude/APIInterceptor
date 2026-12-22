@@ -94,10 +94,6 @@ namespace Capture
                                                   const Options& in_options,
                                                   std::string*   out_error_ptr = nullptr);
 
-
-            /* Reads until a call of the group; the segments read are consumed, so use only on an unused reader. False if there is none. */
-            bool contains_api_group(const APIGroup& in_group);
-
             /* Pointer size of the dumped process. */
             uint32_t get_pointer_n_bytes() const;
 

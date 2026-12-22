@@ -136,17 +136,12 @@ TEST(SegmentTimingLog, ALogThatCannotBeMadeIsNull)
               nullptr);
 }
 
-TEST(Stopwatch, MeasuresATimeThatPassedAndRestartsFromZero)
+TEST(Stopwatch, MeasuresATimeThatPassed)
 {
-    Capture::APIDumperDLL::Stopwatch stopwatch;
+    const Capture::APIDumperDLL::Stopwatch stopwatch;
 
     std::this_thread::sleep_for(std::chrono::milliseconds(30) );
 
-    const uint64_t n_microseconds_before_restart = stopwatch.restart();
-    const uint64_t n_microseconds_after_restart  = stopwatch.get_n_elapsed_microseconds();
-
-    EXPECT_GE(n_microseconds_before_restart,
+    EXPECT_GE(stopwatch.get_n_elapsed_microseconds(),
               25 * N_MICROSECONDS_PER_MILLISECOND);
-    EXPECT_LT(n_microseconds_after_restart,
-              n_microseconds_before_restart);
 }

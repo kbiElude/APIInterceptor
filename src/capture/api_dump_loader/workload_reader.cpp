@@ -545,28 +545,6 @@ Capture::APIDumpLoader::WorkloadReader::~WorkloadReader()
     }
 }
 
-bool Capture::APIDumpLoader::WorkloadReader::contains_api_group(const APIGroup& in_group)
-{
-    bool     result = false;
-    Workload workload;
-
-    while (result                       == false &&
-           read_next_segment(&workload) )
-    {
-        for (const auto& call : *workload.dumped_api_call_vec_ptr)
-        {
-            if (get_api_group(call.func) == in_group)
-            {
-                result = true;
-
-                break;
-            }
-        }
-    }
-
-    return result;
-}
-
 Capture::APIDumpLoader::WorkloadReaderUniquePtr Capture::APIDumpLoader::WorkloadReader::create(const char*  in_filename_ptr,
                                                                                                std::string* out_error_ptr)
 {

@@ -218,32 +218,6 @@ TEST(WorkloadReader, RejectsDamagedData)
     ::remove(Tests::WorkloadFileBuilder::get_filename_ptr());
 }
 
-TEST(WorkloadReader, WholeFileLoadingJoinsTheSegments)
-{
-    std::vector<uint8_t>    file_u8_vec;
-
-    Tests::WorkloadFileBuilder::build_two_segments(&file_u8_vec);
-    Tests::WorkloadFileBuilder::write_file(file_u8_vec);
-
-    auto workload_ptr = Capture::APIDumpLoader::create_workload_from_file(Tests::WorkloadFileBuilder::get_filename_ptr());
-
-    ASSERT_NE(workload_ptr,
-              nullptr);
-    EXPECT_EQ(workload_ptr->dumped_api_call_vec_ptr->size(),
-              3u);
-    EXPECT_EQ(workload_ptr->data_chunk_ptr_vec.size(),
-              3u);
-    EXPECT_EQ(workload_ptr->dumped_surface_vec_ptr->size(),
-              1u);
-    EXPECT_EQ(workload_ptr->first_data_chunk_id,
-              0u);
-    EXPECT_EQ(Capture::APIDumpLoader::get_data_chunk_ptr(*workload_ptr,
-                                                         2)->size(),
-              4u);
-
-    ::remove(Tests::WorkloadFileBuilder::get_filename_ptr());
-}
-
 TEST(WorkloadReader, MissingFileCannotBeOpened)
 {
     EXPECT_EQ(Capture::APIDumpLoader::WorkloadReader::create("this_file_does_not_exist.workload"),
@@ -264,6 +238,8 @@ TEST(WorkloadReader, ExposesFileHeaderAndCallHeaderFields)
               nullptr);
     ASSERT_TRUE(reader_ptr->read_next_segment(&segment) );
 
+    EXPECT_EQ(reader_ptr->get_pointer_n_bytes(),
+              static_cast<uint32_t>(Tests::WorkloadFileBuilder::POINTER_N_BYTES) );
     EXPECT_EQ(segment.pointer_n_bytes,
               static_cast<uint32_t>(Tests::WorkloadFileBuilder::POINTER_N_BYTES) );
     EXPECT_EQ(segment.qpc_frequency,
@@ -290,34 +266,7 @@ TEST(WorkloadReader, RejectsAFileWithoutTheHeader)
               nullptr);
     EXPECT_FALSE(error.empty() );
 
-    EXPECT_EQ(Capture::APIDumpLoader::create_workload_from_file(Tests::WorkloadFileBuilder::get_filename_ptr() ),
-              nullptr);
-
     ::remove(Tests::WorkloadFileBuilder::get_filename_ptr());
-}
-
-TEST(WorkloadReader, FindsTheCallsOfAnAPIGroup)
-{
-    std::vector<uint8_t> file_u8_vec;
-
-    Tests::WorkloadFileBuilder::build_frames(&file_u8_vec,
-                                             1,  /* in_n_frames          */
-                                             1); /* in_n_calls_per_frame */
-
-    Tests::WorkloadFileBuilder::write_file(file_u8_vec);
-
-    auto d3d8_reader_ptr  = Capture::APIDumpLoader::WorkloadReader::create(Tests::WorkloadFileBuilder::get_filename_ptr());
-    auto gdi32_reader_ptr = Capture::APIDumpLoader::WorkloadReader::create(Tests::WorkloadFileBuilder::get_filename_ptr());
-
-    ASSERT_NE(d3d8_reader_ptr,
-              nullptr);
-    ASSERT_NE(gdi32_reader_ptr,
-              nullptr);
-
-    EXPECT_EQ(d3d8_reader_ptr->get_pointer_n_bytes(),
-              Tests::WorkloadFileBuilder::POINTER_N_BYTES);
-    EXPECT_FALSE(d3d8_reader_ptr->contains_api_group(Capture::APIDumpLoader::APIGroup::D3D8) );
-    EXPECT_TRUE (gdi32_reader_ptr->contains_api_group(Capture::APIDumpLoader::APIGroup::GDI32) );
 }
 
 TEST(WorkloadReader, SurfacesThatAreSkippedAreCountedWithoutTheirBytesAndTheNextSegmentIsStillRead)

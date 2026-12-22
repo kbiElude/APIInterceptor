@@ -5,26 +5,6 @@
 #include "interception/core/D3D8Utils/value_readers.h"
 #include <string.h>
 
-bool Interception::Core::D3D8Utils::parse_matrix(const uint8_t*                        in_data_ptr,
-                                                 const size_t&                         in_n_bytes,
-                                                 Interception::Hooks::D3D8::D3DMATRIX* out_matrix_ptr)
-{
-    bool result = false;
-
-    if (in_n_bytes != sizeof(Interception::Hooks::D3D8::D3DMATRIX) )
-    {
-        goto end;
-    }
-
-    ::memcpy(out_matrix_ptr,
-             in_data_ptr,
-             sizeof(Interception::Hooks::D3D8::D3DMATRIX) );
-
-    result = true;
-end:
-    return result;
-}
-
 bool Interception::Core::D3D8Utils::parse_present_parameters(const uint8_t*     in_data_ptr,
                                                              const size_t&      in_n_bytes,
                                                              PresentParameters* out_parameters_ptr)

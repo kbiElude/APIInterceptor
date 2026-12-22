@@ -9,44 +9,6 @@
 #include "d3d8_struct_bytes.h"
 #include <vector>
 
-TEST(D3D8ValueReaders, MatrixIsReadFromItsBytes)
-{
-    Interception::Hooks::D3D8::D3DMATRIX matrix = {};
-    float                                source_fp32vec16[16];
-
-    for (uint32_t n_element = 0;
-                  n_element < 16;
-                ++n_element)
-    {
-        source_fp32vec16[n_element] = static_cast<float>(n_element);
-    }
-
-    ASSERT_TRUE(Interception::Core::D3D8Utils::parse_matrix(reinterpret_cast<const uint8_t*>(source_fp32vec16),
-                                                            sizeof(source_fp32vec16),
-                                                           &matrix) );
-
-    EXPECT_EQ(matrix.m[0][0],
-              0.0f);
-    EXPECT_EQ(matrix.m[1][2],
-              6.0f);
-    EXPECT_EQ(matrix.m[3][3],
-              15.0f);
-}
-
-TEST(D3D8ValueReaders, MatrixOfAnotherSizeIsRejected)
-{
-    Interception::Hooks::D3D8::D3DMATRIX      matrix     = {};
-    std::vector<uint8_t> bytes_u8_vec(sizeof(Interception::Hooks::D3D8::D3DMATRIX) - 1);
-
-    matrix.m[0][0] = 5.0f;
-
-    EXPECT_FALSE(Interception::Core::D3D8Utils::parse_matrix(bytes_u8_vec.data(),
-                                                             bytes_u8_vec.size(),
-                                                            &matrix) );
-    EXPECT_EQ   (matrix.m[0][0],
-                 5.0f);
-}
-
 TEST(D3D8ValueReaders, PresentParametersAreReadWhateverThePointerSize)
 {
     const size_t pointer_n_bytes_array[] = {sizeof(uint32_t), sizeof(uint64_t)};

@@ -97,16 +97,6 @@ namespace APIInterceptor
             return result;
         }
 
-        static APIFunctionArgument create_i16_ptr(const short* in_value_ptr)
-        {
-            APIFunctionArgument result;
-
-            result.type = ARGTYPE_I16_PTR;
-
-            result.set_ptr_internal(in_value_ptr);
-            return result;
-        }
-
         static APIFunctionArgument create_i32(const int& in_value)
         {
             APIFunctionArgument result;
@@ -154,16 +144,6 @@ namespace APIInterceptor
             result.type            = ARGTYPE_U16;
             result.value.value_u16 = in_value;
 
-            return result;
-        }
-
-        static APIFunctionArgument create_u16_ptr(const unsigned short* in_value_ptr)
-        {
-            APIFunctionArgument result;
-
-            result.type = ARGTYPE_U16_PTR;
-
-            result.set_ptr_internal(in_value_ptr);
             return result;
         }
 

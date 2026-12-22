@@ -73,12 +73,6 @@ namespace Capture
 
         } Workload;
 
-        typedef std::unique_ptr<Workload> WorkloadUniquePtr;
-
-
-        /* Loads the whole file into one workload. Use WorkloadReader for dumps which are too big for that. */
-        WorkloadUniquePtr create_workload_from_file(const char* in_filename_ptr);
-
         /* Returns nullptr for a data chunk which is not part of the workload. A dump read in segments (see
          * WorkloadReader) holds the chunks of one segment at a time.
          */

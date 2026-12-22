@@ -18,9 +18,6 @@ namespace Interception
         namespace D3D8Utils
         {
             /* Each function returns false (and leaves the output alone) if the bytes are not a structure of the kind. */
-            bool parse_matrix            (const uint8_t*                           in_data_ptr,
-                                          const size_t&                            in_n_bytes,
-                                          Interception::Hooks::D3D8::D3DMATRIX*    out_matrix_ptr);
             bool parse_present_parameters(const uint8_t*                           in_data_ptr,
                                           const size_t&                            in_n_bytes,
                                           PresentParameters*                       out_parameters_ptr);

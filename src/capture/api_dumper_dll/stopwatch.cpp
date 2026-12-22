@@ -25,14 +25,3 @@ uint64_t Capture::APIDumperDLL::Stopwatch::get_n_microseconds_between(const std:
 
     return static_cast<uint64_t>(duration.count() );
 }
-
-uint64_t Capture::APIDumperDLL::Stopwatch::restart()
-{
-    const auto     now    = std::chrono::steady_clock::now();
-    const uint64_t result = get_n_microseconds_between(m_start_time,
-                                                       now);
-
-    m_start_time = now;
-
-    return result;
-}

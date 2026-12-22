@@ -20,11 +20,8 @@ namespace Capture
             /* Starts at once. */
             Stopwatch();
 
-            /* Microseconds since the stopwatch was made, or since it was last restarted. */
+            /* Microseconds since the stopwatch was made. */
             uint64_t get_n_elapsed_microseconds() const;
-
-            /* Returns what get_n_elapsed_microseconds() would, and starts again. */
-            uint64_t restart();
 
         private:
             static uint64_t get_n_microseconds_between(const std::chrono::steady_clock::time_point& in_start_time,
