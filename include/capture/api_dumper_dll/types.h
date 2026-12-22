@@ -40,6 +40,8 @@ namespace Capture
         struct SegmentWriteTiming
         {
             uint64_t n_api_calls                = 0;
+            uint32_t n_attempts                 = 0; /* above 1: it had to be written again with fewer threads       */
+            uint32_t n_compressor_threads       = 0; /* added to the thread of the writer                            */
             uint64_t n_file_bytes               = 0; /* the segment takes in the file                                */
             uint64_t n_microseconds_compressing = 0; /* in the compressor, which also writes what it makes to the file */
             uint64_t n_microseconds_flushing    = 0;

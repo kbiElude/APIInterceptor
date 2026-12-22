@@ -6,7 +6,8 @@
 
 Capture::APIDumperDLL::ZstdFileWriter::ZstdFileWriter()
     :m_compressor_ptr(nullptr),
-     m_file_handle   (nullptr)
+     m_file_handle   (nullptr),
+     m_is_broken     (false)
 {
     /* Stub */
 }
@@ -26,6 +27,11 @@ bool Capture::APIDumperDLL::ZstdFileWriter::compress(const void*              in
     ZSTD_inBuffer input             = {in_data_ptr, in_n_bytes, 0};
     size_t        n_bytes_remaining = 0;
     bool          result            = false;
+
+    if (m_is_broken)
+    {
+        goto end;
+    }
 
     do
     {
@@ -58,6 +64,8 @@ bool Capture::APIDumperDLL::ZstdFileWriter::compress(const void*              in
 
     result = true;
 end:
+    m_is_broken = (result == false);
+
     return result;
 }
 

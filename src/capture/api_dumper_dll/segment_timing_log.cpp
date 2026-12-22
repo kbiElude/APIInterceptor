@@ -101,7 +101,7 @@ void Capture::APIDumperDLL::SegmentTimingLog::on_segment_written(const SegmentWr
                                                          in_timing.n_microseconds_total);
 
     ::fprintf(m_state.file_handle,
-              "%9.3f s  written %" PRIu64 ": %" PRIu64 " calls, %.2f MB in the file, took %.1f ms (serializing %.1f, compressing %.1f, flushing %.1f), then freeing %.1f ms\n",
+              "%9.3f s  written %" PRIu64 ": %" PRIu64 " calls, %.2f MB in the file, took %.1f ms (serializing %.1f, compressing %.1f, flushing %.1f), then freeing %.1f ms, %u compressor threads",
               n_seconds,
               in_timing.segment_index,
               in_timing.n_api_calls,
@@ -110,8 +110,19 @@ void Capture::APIDumperDLL::SegmentTimingLog::on_segment_written(const SegmentWr
               get_n_milliseconds(in_timing.n_microseconds_serializing),
               get_n_milliseconds(in_timing.n_microseconds_compressing),
               get_n_milliseconds(in_timing.n_microseconds_flushing),
-              get_n_milliseconds(in_timing.n_microseconds_freeing) );
-    ::fflush(m_state.file_handle);
+              get_n_milliseconds(in_timing.n_microseconds_freeing),
+              in_timing.n_compressor_threads);
+
+    if (in_timing.n_attempts > 1)
+    {
+        ::fprintf(m_state.file_handle,
+                  " (written %u times: the compressor failed with more threads, most likely for lack of memory)",
+                  in_timing.n_attempts);
+    }
+
+    ::fprintf(m_state.file_handle,
+              "\n");
+    ::fflush (m_state.file_handle);
 }
 
 void Capture::APIDumperDLL::SegmentTimingLog::write_summary()

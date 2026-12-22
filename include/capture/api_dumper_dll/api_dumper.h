@@ -9,6 +9,7 @@
 #include "block_sequence.h"
 #include "frame_rate_limiter.h"
 #include "mid_frame_cut_policy.h"
+#include "segment_file_writer.h"
 #include "segment_timing_log.h"
 #include "segment_writer_queue.h"
 #include <array>
@@ -148,11 +149,13 @@ private:
 
     /* Returns once all that was handed over is written. */
     void wait_for_writer();
-    void write_workload ();
 
+    /* Runs on the writer thread. Ends the process if the segment cannot be written: the file then holds the segments before it. */
+    Capture::APIDumperDLL::SegmentWriteTiming write_segment(const SegmentJob& in_job,
+                                                            const uint64_t&   in_segment_index);
 
-    /* Where the file is written to, or 0 if that cannot be told. */
-    static uint64_t get_n_file_bytes(FILE* in_file_handle);
+    void write_workload();
+
 
     static void on_post_callback  (APIInterceptor::APIFunction                in_api_func,
                                    void*                                      in_user_arg_ptr,
@@ -172,9 +175,10 @@ private:
                                    const APIInterceptor::APIFunctionArgument* in_arguments_in_ptr,
                                    DumpedSurface*                             out_surface_ptr);
 
-    /* Runs on the writer thread. */
-    static Capture::APIDumperDLL::SegmentWriteTiming write_segment(const SegmentJob& in_job,
-                                                                   const uint64_t&   in_segment_index);
+    /* Runs on the writer thread. Returns false once a write fails. Adds the time spent in the compressor to inout_n_microseconds_compressing_ptr. */
+    static bool write_segment_contents(const SegmentJob&                     in_job,
+                                       Capture::APIDumperDLL::ZstdFileWriter* in_writer_ptr,
+                                       uint64_t*                             inout_n_microseconds_compressing_ptr);
 
     /* Private vars */
     CutState                                    m_cut;
@@ -182,6 +186,7 @@ private:
     std::atomic<bool> m_is_dump_complete = {false}; /* last segment handed over; read unlocked by drain_data_chunks() */
     Capture::APIDumperDLL::MidFrameCutPolicyUniquePtr m_mid_frame_cut_policy_ptr;
     RecordedState     m_recorded;
+    Capture::APIDumperDLL::SegmentFileWriterUniquePtr m_segment_file_writer_ptr; /* only the writer thread uses it: from the first segment to the last */
     Settings          m_settings;
     Capture::APIDumperDLL::SegmentTimingLogUniquePtr   m_timing_log_ptr;   /* null: nothing is logged                                            */
     Capture::APIDumperDLL::SegmentWriterQueueUniquePtr m_writer_queue_ptr; /* declared last: ends first, and its thread uses the log             */

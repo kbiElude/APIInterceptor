@@ -128,14 +128,6 @@ void APIDumper::drain_data_chunks()
     }
 }
 
-uint64_t APIDumper::get_n_file_bytes(FILE* in_file_handle)
-{
-    const int64_t file_position = ::_ftelli64(in_file_handle);
-
-    return (file_position > 0) ? static_cast<uint64_t>(file_position)
-                               : 0;
-}
-
 uint64_t APIDumper::get_n_unwritten_bytes()
 {
     const uint32_t n_data_chunks = APIInterceptor::get_n_data_chunks();
@@ -829,201 +821,223 @@ void APIDumper::wait_for_writer()
 Capture::APIDumperDLL::SegmentWriteTiming APIDumper::write_segment(const SegmentJob& in_job,
                                                                    const uint64_t&   in_segment_index)
 {
-    /* Compression runs on the low-priority writer thread, which the app only waits for when it is far behind (see SegmentWriterQueue), so the compressor uses worker threads (same file size). */
-    constexpr int    COMPRESSION_LEVEL         = 3;
-    constexpr int    MAX_N_COMPRESSION_WORKERS = 8;
-    constexpr int    N_CORES_LEFT_TO_THE_APP   = 2;
-    constexpr size_t N_SEGMENT_COUNTS          = 3; /* API calls, data chunks, surfaces */
-    constexpr size_t N_SURFACE_HEADER_FIELDS   = 3; /* width, height, n bytes           */
+    /* Compression runs on the low-priority writer thread, which the app only waits for when it is far behind (see SegmentWriterQueue), so the compressor uses worker threads (same file size).
+     * It holds about 100 MB with four of them and 200 MB with eight for as long as the dump lasts, and a 32-bit app has little to spare.
+     */
+    constexpr int COMPRESSION_LEVEL         = 3;
+    constexpr int MAX_N_COMPRESSION_WORKERS = (sizeof(void*) == sizeof(uint32_t) ) ? 4
+                                                                                   : 8;
+    constexpr int N_CORES_LEFT_TO_THE_APP   = 2;
 
-    FILE* const                                    file_handle                = in_job.file_handle;
-    uint64_t                                       n_file_bytes_before        = 0;
-    uint64_t                                       n_microseconds_compressing = 0;
-    uint64_t                                       n_microseconds_flushing    = 0;
-    Capture::APIDumperDLL::SegmentWriteTiming      result;
-    const Capture::APIDumperDLL::Stopwatch         total_stopwatch;
-    Capture::APIDumperDLL::ZstdFileWriterUniquePtr writer_ptr;
+    FILE* const                               file_handle = in_job.file_handle;
+    Capture::APIDumperDLL::SegmentWriteTiming result;
+    const Capture::APIDumperDLL::Stopwatch    total_stopwatch;
 
     if (file_handle != nullptr)
     {
-        const int n_cores   = static_cast<int>(std::thread::hardware_concurrency() );
-        int       n_workers = n_cores - N_CORES_LEFT_TO_THE_APP;
-
-        if (n_workers > MAX_N_COMPRESSION_WORKERS)
+        bool       is_written          = false;
+        const auto write_contents_func = [&](Capture::APIDumperDLL::ZstdFileWriter* in_writer_ptr)
         {
-            n_workers = MAX_N_COMPRESSION_WORKERS;
-        }
-
-        if (n_workers < 0)
-        {
-            n_workers = 0;
-        }
-
-        writer_ptr = Capture::APIDumperDLL::ZstdFileWriter::create(file_handle,
-                                                                   COMPRESSION_LEVEL,
-                                                                   n_workers);
-
-        n_file_bytes_before = get_n_file_bytes(file_handle);
-    }
-
-    if (writer_ptr != nullptr)
-    {
-        const uint32_t       n_api_calls       = static_cast<uint32_t>(in_job.api_call_sequence.get_n_elements() );
-        const uint32_t       n_data_chunks     = static_cast<uint32_t>(in_job.data_chunk_vec.size() );
-        const uint32_t       n_dumped_surfaces = static_cast<uint32_t>(in_job.surface_vec.size   () );
-        std::vector<uint8_t> helper_u8_vec;
-
-        /* Everything that goes through the compressor is timed: it also writes what it makes to the file. */
-        const auto compress_func = [&](const void*   in_data_ptr,
-                                       const size_t& in_n_bytes)
-        {
-            const Capture::APIDumperDLL::Stopwatch stopwatch;
-
-            writer_ptr->write(in_data_ptr,
-                              in_n_bytes);
-
-            n_microseconds_compressing += stopwatch.get_n_elapsed_microseconds();
+            return write_segment_contents(in_job,
+                                          in_writer_ptr,
+                                         &result.n_microseconds_compressing);
         };
 
-        /* Items are written out as they are put together, so that a big segment need not exist in memory twice. */
-        const auto flush_func = [&]()
+        if (m_segment_file_writer_ptr == nullptr)
         {
-            if (helper_u8_vec.empty() == false)
-            {
-                compress_func(helper_u8_vec.data(),
-                              helper_u8_vec.size() );
+            const int n_cores       = static_cast<int>(std::thread::hardware_concurrency() );
+            const int n_spare_cores = std::max<int>(n_cores - N_CORES_LEFT_TO_THE_APP,
+                                                    0);
+            const int n_workers     = std::min<int>(n_spare_cores,
+                                                    MAX_N_COMPRESSION_WORKERS);
 
-                helper_u8_vec.clear();
-            }
-        };
-
-        /* Segment props come first.  */
-        {
-            helper_u8_vec.resize(sizeof(uint32_t) * N_SEGMENT_COUNTS);
-
-            *(reinterpret_cast<uint32_t*>(helper_u8_vec.data() ) + 0) = n_api_calls;
-            *(reinterpret_cast<uint32_t*>(helper_u8_vec.data() ) + 1) = n_data_chunks;
-            *(reinterpret_cast<uint32_t*>(helper_u8_vec.data() ) + 2) = n_dumped_surfaces;
+            m_segment_file_writer_ptr = Capture::APIDumperDLL::SegmentFileWriter::create(file_handle,
+                                                                                         COMPRESSION_LEVEL,
+                                                                                         n_workers);
         }
 
-        flush_func();
+        is_written = m_segment_file_writer_ptr->write(write_contents_func,
+                                                     &result);
 
-        /* Follow with API calls ..*/
-        for (uint32_t n_call = 0;
-                      n_call < n_api_calls;
-                    ++n_call)
-        {
-            const DumpedAPICall& current_api_call = in_job.api_call_sequence.get(n_call);
+        AI_ASSERT_ALWAYS(is_written,
+                         "The workload file cannot be written to: the disk is full, or the program is out of memory. The file holds what was captured before.");
 
-            uint8_t*   helper_u8_ptr          =  nullptr;
-            const auto helper_u8_vec_pre_size =  helper_u8_vec.size();
+        result.n_api_calls = in_job.api_call_sequence.get_n_elements();
 
-            helper_u8_vec.resize(helper_u8_vec_pre_size + APIInterceptor::WorkloadFormat::CALL_HEADER_N_BYTES);
-
-            helper_u8_ptr = &helper_u8_vec.at(helper_u8_vec_pre_size);
-
-            *reinterpret_cast<APIInterceptor::APIFunction*>(helper_u8_ptr)  = current_api_call.api_func;
-             helper_u8_ptr                                                 += sizeof(APIInterceptor::APIFunction);
-
-            *reinterpret_cast<uint32_t*>(helper_u8_ptr)  = current_api_call.n_arguments_in;
-             helper_u8_ptr                              += sizeof(uint32_t);
-            *reinterpret_cast<uint32_t*>(helper_u8_ptr)  = current_api_call.n_arguments_out;
-             helper_u8_ptr                              += sizeof(uint32_t);
-            *reinterpret_cast<uint32_t*>(helper_u8_ptr)  = current_api_call.thread_id;
-             helper_u8_ptr                              += sizeof(uint32_t);
-
-            memcpy(helper_u8_ptr,
-                  &current_api_call.timestamp_qpc,
-                   sizeof(uint64_t) );
-
-            for (uint32_t n_api_call_arg = 0;
-                          n_api_call_arg < current_api_call.n_arguments_in;
-                        ++n_api_call_arg)
-            {
-                current_api_call.arguments_in[n_api_call_arg].serialize_to_u8_vec(&helper_u8_vec);
-            }
-
-            for (uint32_t n_api_call_arg = 0;
-                          n_api_call_arg < current_api_call.n_arguments_out;
-                        ++n_api_call_arg)
-            {
-                current_api_call.arguments_out[n_api_call_arg].serialize_to_u8_vec(&helper_u8_vec);
-            }
-
-            current_api_call.returned_value.serialize_to_u8_vec(&helper_u8_vec);
-
-            flush_func();
-        }
-
-        /* ..through data chunks (a chunk which was not available is stored empty, so that chunk IDs keep matching) */
-        for (const auto& current_data_chunk_u8_vec : in_job.data_chunk_vec)
-        {
-            const uint32_t data_chunk_size = static_cast<uint32_t>(current_data_chunk_u8_vec.size() );
-
-            helper_u8_vec.resize(sizeof(uint32_t) );
-
-            *reinterpret_cast<uint32_t*>(helper_u8_vec.data() ) = data_chunk_size;
-
-            flush_func();
-
-            if (data_chunk_size > 0)
-            {
-                compress_func(current_data_chunk_u8_vec.data(),
-                              data_chunk_size);
-            }
-        }
-
-        /* ..finishing off with dumped surfaces, if any */
-        for (const auto& current_surface : in_job.surface_vec)
-        {
-            helper_u8_vec.resize(sizeof(uint32_t) * N_SURFACE_HEADER_FIELDS);
-
-            *(reinterpret_cast<uint32_t*>(helper_u8_vec.data() ) + 0) = current_surface.extents_u32vec2.at(0);
-            *(reinterpret_cast<uint32_t*>(helper_u8_vec.data() ) + 1) = current_surface.extents_u32vec2.at(1);
-            *(reinterpret_cast<uint32_t*>(helper_u8_vec.data() ) + 2) = static_cast<uint32_t>                (current_surface.u8_vec_ptr->size() );
-
-            flush_func();
-
-            compress_func(current_surface.u8_vec_ptr->data(),
-                          current_surface.u8_vec_ptr->size() );
-        }
-
-        /* Ends the frame of the segment. */
-        {
-            const Capture::APIDumperDLL::Stopwatch stopwatch;
-
-            writer_ptr->finish();
-
-            n_microseconds_compressing += stopwatch.get_n_elapsed_microseconds();
-        }
-
-        {
-            const Capture::APIDumperDLL::Stopwatch stopwatch;
-
-            ::fflush(file_handle);
-
-            n_microseconds_flushing = stopwatch.get_n_elapsed_microseconds();
-        }
-
-        result.n_api_calls  = n_api_calls;
-        result.n_file_bytes = get_n_file_bytes(file_handle) - n_file_bytes_before;
-    }
-
-    if (file_handle != nullptr)
-    {
         if (in_job.should_close_file)
         {
+            /* Ends the threads of the compressor while the writer thread can still wait for them. */
+            m_segment_file_writer_ptr.reset();
+
             ::fclose(file_handle);
         }
     }
 
-    result.n_microseconds_compressing = n_microseconds_compressing;
-    result.n_microseconds_flushing    = n_microseconds_flushing;
-    result.n_microseconds_total       = total_stopwatch.get_n_elapsed_microseconds();
-    result.n_microseconds_serializing = (result.n_microseconds_total > n_microseconds_compressing + n_microseconds_flushing) ? result.n_microseconds_total - n_microseconds_compressing - n_microseconds_flushing
-                                                                                                                             : 0;
-    result.segment_index              = in_segment_index;
+    {
+        const uint64_t n_microseconds_in_writer = result.n_microseconds_compressing + result.n_microseconds_flushing;
 
+        result.n_microseconds_total       = total_stopwatch.get_n_elapsed_microseconds();
+        result.n_microseconds_serializing = (result.n_microseconds_total > n_microseconds_in_writer) ? result.n_microseconds_total - n_microseconds_in_writer
+                                                                                                     : 0;
+        result.segment_index              = in_segment_index;
+    }
+
+    return result;
+}
+
+bool APIDumper::write_segment_contents(const SegmentJob&                      in_job,
+                                       Capture::APIDumperDLL::ZstdFileWriter* in_writer_ptr,
+                                       uint64_t*                              inout_n_microseconds_compressing_ptr)
+{
+    constexpr size_t N_SEGMENT_COUNTS        = 3; /* API calls, data chunks, surfaces */
+    constexpr size_t N_SURFACE_HEADER_FIELDS = 3; /* width, height, n bytes           */
+
+    const uint32_t       n_api_calls       = static_cast<uint32_t>(in_job.api_call_sequence.get_n_elements() );
+    const uint32_t       n_data_chunks     = static_cast<uint32_t>(in_job.data_chunk_vec.size() );
+    const uint32_t       n_dumped_surfaces = static_cast<uint32_t>(in_job.surface_vec.size   () );
+    std::vector<uint8_t> helper_u8_vec;
+    bool                 result            = false;
+
+    /* Everything that goes through the compressor is timed: it also writes what it makes to the file. */
+    const auto compress_func = [&](const void*   in_data_ptr,
+                                   const size_t& in_n_bytes)
+    {
+        const Capture::APIDumperDLL::Stopwatch stopwatch;
+        const bool                             is_written = in_writer_ptr->write(in_data_ptr,
+                                                                                 in_n_bytes);
+
+        *inout_n_microseconds_compressing_ptr += stopwatch.get_n_elapsed_microseconds();
+
+        return is_written;
+    };
+
+    /* Items are written out as they are put together, so that a big segment need not exist in memory twice. */
+    const auto flush_func = [&]()
+    {
+        bool is_written = true;
+
+        if (helper_u8_vec.empty() == false)
+        {
+            is_written = compress_func(helper_u8_vec.data(),
+                                       helper_u8_vec.size() );
+
+            helper_u8_vec.clear();
+        }
+
+        return is_written;
+    };
+
+    /* Segment props come first.  */
+    {
+        helper_u8_vec.resize(sizeof(uint32_t) * N_SEGMENT_COUNTS);
+
+        *(reinterpret_cast<uint32_t*>(helper_u8_vec.data() ) + 0) = n_api_calls;
+        *(reinterpret_cast<uint32_t*>(helper_u8_vec.data() ) + 1) = n_data_chunks;
+        *(reinterpret_cast<uint32_t*>(helper_u8_vec.data() ) + 2) = n_dumped_surfaces;
+    }
+
+    if (flush_func() == false)
+    {
+        goto end;
+    }
+
+    /* Follow with API calls ..*/
+    for (uint32_t n_call = 0;
+                  n_call < n_api_calls;
+                ++n_call)
+    {
+        const DumpedAPICall& current_api_call = in_job.api_call_sequence.get(n_call);
+
+        uint8_t*   helper_u8_ptr          =  nullptr;
+        const auto helper_u8_vec_pre_size =  helper_u8_vec.size();
+
+        helper_u8_vec.resize(helper_u8_vec_pre_size + APIInterceptor::WorkloadFormat::CALL_HEADER_N_BYTES);
+
+        helper_u8_ptr = &helper_u8_vec.at(helper_u8_vec_pre_size);
+
+        *reinterpret_cast<APIInterceptor::APIFunction*>(helper_u8_ptr)  = current_api_call.api_func;
+         helper_u8_ptr                                                 += sizeof(APIInterceptor::APIFunction);
+
+        *reinterpret_cast<uint32_t*>(helper_u8_ptr)  = current_api_call.n_arguments_in;
+         helper_u8_ptr                              += sizeof(uint32_t);
+        *reinterpret_cast<uint32_t*>(helper_u8_ptr)  = current_api_call.n_arguments_out;
+         helper_u8_ptr                              += sizeof(uint32_t);
+        *reinterpret_cast<uint32_t*>(helper_u8_ptr)  = current_api_call.thread_id;
+         helper_u8_ptr                              += sizeof(uint32_t);
+
+        ::memcpy(helper_u8_ptr,
+                &current_api_call.timestamp_qpc,
+                 sizeof(uint64_t) );
+
+        for (uint32_t n_api_call_arg = 0;
+                      n_api_call_arg < current_api_call.n_arguments_in;
+                    ++n_api_call_arg)
+        {
+            current_api_call.arguments_in[n_api_call_arg].serialize_to_u8_vec(&helper_u8_vec);
+        }
+
+        for (uint32_t n_api_call_arg = 0;
+                      n_api_call_arg < current_api_call.n_arguments_out;
+                    ++n_api_call_arg)
+        {
+            current_api_call.arguments_out[n_api_call_arg].serialize_to_u8_vec(&helper_u8_vec);
+        }
+
+        current_api_call.returned_value.serialize_to_u8_vec(&helper_u8_vec);
+
+        if (flush_func() == false)
+        {
+            goto end;
+        }
+    }
+
+    /* ..through data chunks (a chunk which was not available is stored empty, so that chunk IDs keep matching) */
+    for (const auto& current_data_chunk_u8_vec : in_job.data_chunk_vec)
+    {
+        const uint32_t data_chunk_size = static_cast<uint32_t>(current_data_chunk_u8_vec.size() );
+
+        helper_u8_vec.resize(sizeof(uint32_t) );
+
+        *reinterpret_cast<uint32_t*>(helper_u8_vec.data() ) = data_chunk_size;
+
+        if (flush_func() == false)
+        {
+            goto end;
+        }
+
+        if (data_chunk_size > 0)
+        {
+            if (compress_func(current_data_chunk_u8_vec.data(),
+                              data_chunk_size) == false)
+            {
+                goto end;
+            }
+        }
+    }
+
+    /* ..finishing off with dumped surfaces, if any */
+    for (const auto& current_surface : in_job.surface_vec)
+    {
+        helper_u8_vec.resize(sizeof(uint32_t) * N_SURFACE_HEADER_FIELDS);
+
+        *(reinterpret_cast<uint32_t*>(helper_u8_vec.data() ) + 0) = current_surface.extents_u32vec2.at(0);
+        *(reinterpret_cast<uint32_t*>(helper_u8_vec.data() ) + 1) = current_surface.extents_u32vec2.at(1);
+        *(reinterpret_cast<uint32_t*>(helper_u8_vec.data() ) + 2) = static_cast<uint32_t>                (current_surface.u8_vec_ptr->size() );
+
+        if (flush_func() == false)
+        {
+            goto end;
+        }
+
+        if (compress_func(current_surface.u8_vec_ptr->data(),
+                          current_surface.u8_vec_ptr->size() ) == false)
+        {
+            goto end;
+        }
+    }
+
+    result = true;
+end:
     return result;
 }
 

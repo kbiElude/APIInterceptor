@@ -53,6 +53,8 @@ TEST(SegmentTimingLog, ACutAndItsWriteGetALineEach)
         cut_timing.segment_index                   = 7;
 
         write_timing.n_api_calls                = 266305;
+        write_timing.n_attempts                 = 3;
+        write_timing.n_compressor_threads       = 1;
         write_timing.n_file_bytes               = 2 * 1024 * 1024;
         write_timing.n_microseconds_compressing = 150 * N_MICROSECONDS_PER_MILLISECOND;
         write_timing.n_microseconds_flushing    = 5 * N_MICROSECONDS_PER_MILLISECOND;
@@ -69,7 +71,7 @@ TEST(SegmentTimingLog, ACutAndItsWriteGetALineEach)
 
     EXPECT_NE(text.find("cut 7 (mid-frame): 266305 calls, 3.0 MB held, waited 40.0 ms for room, held the other threads back 2.0 ms, 2 in flight"),
               std::string::npos) << text;
-    EXPECT_NE(text.find("written 7: 266305 calls, 2.00 MB in the file, took 255.0 ms (serializing 100.0, compressing 150.0, flushing 5.0), then freeing 30.0 ms"),
+    EXPECT_NE(text.find("written 7: 266305 calls, 2.00 MB in the file, took 255.0 ms (serializing 100.0, compressing 150.0, flushing 5.0), then freeing 30.0 ms, 1 compressor threads (written 3 times: the compressor failed with more threads"),
               std::string::npos) << text;
 
     std::filesystem::remove(path);

@@ -35,10 +35,14 @@ namespace Capture
 
             ~ZstdFileWriter();
 
-            /* Ends the frame, so that everything written is in the file. Returns false if the file cannot be written to. */
+            /* Ends the frame, so that everything written is in the file; what is written next starts another. Returns false if the file cannot be written to, or a
+             * write before failed.
+             */
             bool finish();
 
-            /* Returns false if the data cannot be compressed, or the file cannot be written to. */
+            /* Returns false if the data cannot be compressed, the file cannot be written to, or a write before failed: the compressor starts a new frame after
+             * a failure, so going on would leave a frame that looks whole and lacks its beginning.
+             */
             bool write(const void*   in_data_ptr,
                        const size_t& in_n_bytes);
 
@@ -55,6 +59,7 @@ namespace Capture
 
             ZSTD_CCtx*           m_compressor_ptr;
             FILE*                m_file_handle;
+            bool                 m_is_broken; /* a write failed: the frame cannot be completed */
             std::vector<uint8_t> m_output_u8_vec;
         };
     }
