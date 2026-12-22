@@ -140,16 +140,35 @@ void APIInterceptor::DataChunkStore::make_room(const uint64_t& in_n_data_bytes)
     {
         std::lock_guard<std::mutex> drain_lock(m_drain_mutex);
 
-        /* Another thread may have drained while this one waited for its turn. */
-        if (m_drain_func                      &&
-            m_n_held_bytes.load() + n_bytes   >  capacity)
+        /* Another thread may have drained while this one waited for its turn, and the threads whose chunks fit do not wait: they can fill the store again
+         * before the chunk of this one has its room. A store that is over its capacity makes them all wait, so this comes to an end.
+         */
+        while (m_drain_func                    &&
+               m_n_held_bytes.load() + n_bytes >  capacity)
         {
+            const uint64_t n_registered_bytes_before = m_n_registered_bytes.load();
+
             m_drain_func();
 
-            AI_ASSERT_ALWAYS(m_n_held_bytes.load() == 0 ||
-                             m_n_held_bytes.load() + n_bytes <= capacity,
+            /* What the drain left is what is held and was not registered since it started. The held bytes are read first: a chunk that comes in between
+             * then counts as new, never as left.
+             */
+            const uint64_t n_held_bytes = m_n_held_bytes.load      ();
+            const uint64_t n_new_bytes  = m_n_registered_bytes.load() - n_registered_bytes_before;
+            const uint64_t n_left_bytes = (n_held_bytes > n_new_bytes) ? n_held_bytes - n_new_bytes
+                                                                       : 0;
+
+            AI_ASSERT_ALWAYS(n_left_bytes           == 0       ||
+                             n_left_bytes + n_bytes <= capacity,
                              "The store of data chunks is full, and what drains it has not freed enough: whatever holds the chunks does not take them. "
                              "Raise the capacity or make the consumer take the chunks before it is full.");
+
+            /* A chunk that is larger than the whole store never fits: it is taken once the store was emptied for it. */
+            if (n_bytes      >  capacity &&
+                n_left_bytes == 0)
+            {
+                break;
+            }
         }
     }
 
@@ -183,9 +202,10 @@ void APIInterceptor::DataChunkStore::on_chunk_gone(const DataChunkID& in_data_ch
 APIInterceptor::DataChunkID APIInterceptor::DataChunkStore::register_chunk(const void*     in_data_ptr,
                                                                            const uint32_t& in_n_bytes)
 {
-    const bool      is_small      = (in_n_bytes <= ChunkPool::get_small_chunk_max_n_bytes() );
-    ChunkUniquePtr  new_chunk_ptr;
-    DataChunkID     result        = 0;
+    const bool     is_small      = (in_n_bytes <= ChunkPool::get_small_chunk_max_n_bytes() );
+    const uint64_t n_store_bytes = static_cast<uint64_t>(in_n_bytes) + get_chunk_overhead_n_bytes();
+    ChunkUniquePtr new_chunk_ptr;
+    DataChunkID    result        = 0;
 
     /* Before the chunk is copied, so that what is freed is freed before the copy needs the memory. */
     make_room(in_n_bytes);
@@ -231,7 +251,9 @@ APIInterceptor::DataChunkID APIInterceptor::DataChunkStore::register_chunk(const
         page.n_held++;
         m_chunks.next_id++;
 
-        m_n_held_bytes += static_cast<uint64_t>(in_n_bytes) + get_chunk_overhead_n_bytes();
+        /* In this order, for make_room(): what is held was registered. */
+        m_n_registered_bytes += n_store_bytes;
+        m_n_held_bytes       += n_store_bytes;
     }
 
     return result;

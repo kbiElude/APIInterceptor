@@ -8,7 +8,9 @@
 #include <gtest/gtest.h>
 #include "common/chunk_pool.h"
 #include "common/data_chunk_store.h"
+#include "common/fatal_error.h"
 #include <atomic>
+#include <stdlib.h>
 #include <thread>
 #include <vector>
 
@@ -409,6 +411,78 @@ TEST(DataChunkStore, AChunkLargerThanTheWholeStoreIsTakenWhenNothingElseIsHeld)
     EXPECT_TRUE(is_there);
     EXPECT_EQ(store.get_n_held_bytes(),
               5000 + APIInterceptor::DataChunkStore::get_chunk_overhead_n_bytes() );
+}
+
+TEST(DataChunkStore, AStoreThatIsFilledAgainWhileItIsDrainedIsDrainedOnceMore)
+{
+    constexpr uint64_t CAPACITY_N_BYTES = 1000;
+    constexpr uint32_t CHUNK_N_BYTES    = 600;
+
+    APIInterceptor::DataChunkStore store;
+    uint32_t                       n_drains = 0;
+    const auto                     bytes    = make_bytes(1,
+                                                         CHUNK_N_BYTES);
+
+    /* What another thread does if its chunk fits right after the first drain, and before the thread that waits for the room has it. */
+    const auto drain_func = [&]()
+    {
+        n_drains++;
+
+        store.release_all();
+
+        if (n_drains == 1)
+        {
+            store.register_chunk(bytes.data(),
+                                 CHUNK_N_BYTES);
+        }
+    };
+
+    store.set_drain(CAPACITY_N_BYTES,
+                    drain_func);
+
+    store.register_chunk(bytes.data(),
+                         CHUNK_N_BYTES);
+    store.register_chunk(bytes.data(),
+                         CHUNK_N_BYTES);
+
+    EXPECT_EQ(n_drains,
+              2u);
+    EXPECT_EQ(store.get_n_held_chunks(),
+              1u);
+    EXPECT_EQ(store.get_n_chunks(),
+              3u);
+}
+
+TEST(DataChunkStore, ADrainThatFreesNothingEndsTheProcess)
+{
+    constexpr uint64_t CAPACITY_N_BYTES = 1000;
+    constexpr uint32_t CHUNK_N_BYTES    = 600;
+
+    const auto bytes      = make_bytes(1,
+                                       CHUNK_N_BYTES);
+    const auto drain_func = []()
+    {
+        /* Stub */
+    };
+    const auto fill_func  = [&]()
+    {
+        APIInterceptor::DataChunkStore store;
+
+        store.set_drain(CAPACITY_N_BYTES,
+                        drain_func);
+
+        store.register_chunk(bytes.data(),
+                             CHUNK_N_BYTES);
+        store.register_chunk(bytes.data(),
+                             CHUNK_N_BYTES);
+    };
+
+    ::_putenv_s("APIINTERCEPTOR_NO_ERROR_DIALOG",
+                "1");
+
+    EXPECT_EXIT(fill_func(),
+                ::testing::ExitedWithCode(APIInterceptor::FatalError::get_exit_code() ),
+                "has not freed enough");
 }
 
 TEST(DataChunkStore, TheBytesHeldFollowEveryWayAChunkLeavesTheStore)

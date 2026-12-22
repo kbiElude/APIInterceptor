@@ -124,7 +124,9 @@ namespace APIInterceptor
         /* The place of the chunk of the number, or nullptr if there is no such chunk. */
         ChunkUniquePtr* find_chunk_ptr(const DataChunkID& in_data_chunk_id);
 
-        /* Runs the drain if a chunk of in_n_data_bytes of data would take the store over its capacity. Called without the lock of the chunks. */
+        /* Runs the drain if a chunk of in_n_data_bytes of data would take the store over its capacity, and again if other threads fill the store meanwhile.
+         * Called without the lock of the chunks.
+         */
         void make_room(const uint64_t& in_n_data_bytes);
 
         /* To be called when the chunk of the number has left its place: drops the page of the number if all of its chunks were given out
@@ -136,7 +138,8 @@ namespace APIInterceptor
         Chunks                m_chunks;
         DrainFunc             m_drain_func;
         std::mutex            m_drain_mutex;       /* one drain at a time; guards m_drain_func */
-        std::atomic<uint64_t> m_n_held_bytes       = {0}; /* changed with the lock of the chunks held; read without it */
+        std::atomic<uint64_t> m_n_held_bytes       = {0}; /* changed with the lock of the chunks held; read without it   */
+        std::atomic<uint64_t> m_n_registered_bytes = {0}; /* what m_n_held_bytes would be if no chunk had left the store */
     };
 }
 
