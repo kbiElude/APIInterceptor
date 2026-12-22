@@ -75,6 +75,46 @@ namespace
         bool                                  m_should_skip_calls;
     };
 
+    /* Wants the calls of the API, and says whether it needs the vertex calls. */
+    class VertexCallInterceptor : public Replay::ReplayEngineDLL::ICallInterceptor
+    {
+    public:
+        VertexCallInterceptor(const Capture::APIDumpLoader::APIGroup& in_group,
+                              const bool&                             in_needs_vertex_calls)
+            :m_group             (in_group),
+             m_needs_vertex_calls(in_needs_vertex_calls)
+        {
+            /* Stub */
+        }
+
+        std::vector<Capture::APIDumpLoader::APIGroup> get_api_groups() const override
+        {
+            return {m_group};
+        }
+
+        bool needs_vertex_calls() const override
+        {
+            return m_needs_vertex_calls;
+        }
+
+        void on_call_replayed(const Capture::APIDumpLoader::DumpedAPICall&,
+                              const uint32_t&,
+                              const bool&) override
+        {
+            /* Stub */
+        }
+
+        bool should_execute_call(const Capture::APIDumpLoader::DumpedAPICall&,
+                                 const uint32_t&) override
+        {
+            return true;
+        }
+
+    private:
+        Capture::APIDumpLoader::APIGroup m_group;
+        bool                             m_needs_vertex_calls;
+    };
+
     class ReplayEngineTest : public ::testing::Test
     {
     protected:
@@ -205,6 +245,47 @@ TEST_F(ReplayEngineTest, PausesAtTheNextFrameBoundary)
               N_FRAMES);
 
     m_engine_ptr->remove_call_interceptor(&interceptor);
+}
+
+TEST(ReplayEngine, TheVertexCallsAreNeededIfAnInterceptorOfOpenGLNeedsThem)
+{
+    typedef Capture::APIDumpLoader::APIGroup APIGroup;
+
+    Replay::ReplayEngineDLL::ReplayEngine engine;
+    VertexCallInterceptor                 d3d8_interceptor    (APIGroup::D3D8,
+                                                               true  /* in_needs_vertex_calls */);
+    VertexCallInterceptor                 gl_interceptor      (APIGroup::GL,
+                                                               false /* in_needs_vertex_calls */);
+    TestInterceptor                       ordinary_interceptor(nullptr,
+                                                               false, /* in_should_pause_on_first_call */
+                                                               false  /* in_should_skip_calls          */);
+
+    EXPECT_FALSE(engine.are_vertex_calls_needed() );
+
+    engine.add_call_interceptor(&d3d8_interceptor);
+    engine.add_call_interceptor(&gl_interceptor);
+
+    EXPECT_FALSE(engine.are_vertex_calls_needed() );
+
+    /* One that says nothing about it sees every call. */
+    engine.add_call_interceptor(&ordinary_interceptor);
+
+    EXPECT_TRUE(engine.are_vertex_calls_needed() );
+
+    engine.remove_call_interceptor(&ordinary_interceptor);
+
+    EXPECT_FALSE(engine.are_vertex_calls_needed() );
+}
+
+TEST(ReplayEngine, TheCallsThatAFrameExecutorMadeItselfAreCounted)
+{
+    Replay::ReplayEngineDLL::ReplayEngine engine;
+
+    engine.on_calls_executed(5);
+    engine.on_calls_executed(2);
+
+    EXPECT_EQ(engine.get_status().n_calls_executed,
+              7u);
 }
 
 TEST_F(ReplayEngineTest, ResetShowsTheFirstFrameAndWaits)

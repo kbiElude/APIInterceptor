@@ -87,6 +87,23 @@ void Replay::ReplayEngineDLL::ReplayEngine::add_replay_observer(IReplayObserver*
     m_observers.add(in_observer_ptr);
 }
 
+bool Replay::ReplayEngineDLL::ReplayEngine::are_vertex_calls_needed() const
+{
+    bool result = false;
+
+    for (const auto interceptor_ptr : m_interceptors.get_interceptor_ptr_vec(Capture::APIDumpLoader::APIGroup::GL) )
+    {
+        if (interceptor_ptr->needs_vertex_calls() )
+        {
+            result = true;
+
+            break;
+        }
+    }
+
+    return result;
+}
+
 void Replay::ReplayEngineDLL::ReplayEngine::complete_frame(bool* out_is_done_ptr)
 {
     bool     is_interrupted = false;
@@ -344,6 +361,11 @@ void Replay::ReplayEngineDLL::ReplayEngine::notify_window_placed(const WindowPla
     };
 
     m_observers.for_each(notify_window_placed_func);
+}
+
+void Replay::ReplayEngineDLL::ReplayEngine::on_calls_executed(const uint32_t& in_n_calls)
+{
+    m_control.n_calls_executed += in_n_calls;
 }
 
 void Replay::ReplayEngineDLL::ReplayEngine::pause()

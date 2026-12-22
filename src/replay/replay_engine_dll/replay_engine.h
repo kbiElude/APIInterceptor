@@ -41,6 +41,7 @@ namespace Replay
                                                                                 const std::shared_ptr<ICallExecutor>&              in_executor_ptr);
             void                                    add_call_interceptor       (ICallInterceptor*                                  in_interceptor_ptr)       override;
             void                                    add_replay_observer        (IReplayObserver*                                   in_observer_ptr)          override;
+            bool                                    are_vertex_calls_needed    ()                                                                      const override;
             bool                                    execute_call               (const Capture::APIDumpLoader::DumpedAPICall&       in_call,
                                                                                 const IChunkSource&                                in_chunk_source)          override;
             void                                    fail                       (const std::string&                                 in_message)               override;
@@ -54,6 +55,7 @@ namespace Replay
             PlaybackStatus                          get_status                 ()                                                                      const override;
             bool                                    load                       (const char*                                        in_filename_ptr,
                                                                                 std::string*                                       out_error_ptr)            override;
+            void                                    on_calls_executed          (const uint32_t&                                    in_n_calls)               override;
             void                                    pause                      ()                                                                            override;
             void                                    play                       ()                                                                            override;
             void                                    play_to_frame              (const uint32_t&                                    in_n_frame)               override;

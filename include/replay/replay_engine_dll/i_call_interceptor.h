@@ -27,6 +27,14 @@ namespace Replay
                 return std::vector<Capture::APIDumpLoader::APIGroup>();
             }
 
+            /* Whether the interceptor has a use for the calls between glBegin and glEnd that only give a vertex, or a color, a normal or a texture coordinate of one. If no
+             * interceptor of OpenGL has, a frame executor may make them in runs, which are then seen by none (see IFrameHost::are_vertex_calls_needed()).
+             */
+            virtual bool needs_vertex_calls() const
+            {
+                return true;
+            }
+
             /* Called after the call was replayed, or skipped. */
             virtual void on_call_replayed(const Capture::APIDumpLoader::DumpedAPICall& in_call,
                                                    const uint32_t&                     in_n_frame,

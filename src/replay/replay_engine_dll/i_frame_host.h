@@ -23,6 +23,11 @@ namespace Replay
         public:
             virtual ~IFrameHost() = default;
 
+            /* Whether an interceptor needs to see each of the calls between glBegin and glEnd that only give a vertex or an attribute of one (see
+             * ICallInterceptor::needs_vertex_calls()). If not, the frame executor may make them itself, and says how many it made with on_calls_executed().
+             */
+            virtual bool are_vertex_calls_needed() const = 0;
+
             /* Hands the call to the interceptors and to the executor of its API. Returns false once the replay has failed. */
             virtual bool execute_call(const Capture::APIDumpLoader::DumpedAPICall& in_call,
                                       const IChunkSource&                          in_chunk_source) = 0;
@@ -44,6 +49,9 @@ namespace Replay
 
             /* The segment of the workload which the last call was read from. */
             virtual const Capture::APIDumpLoader::Workload& get_segment() const = 0;
+
+            /* Counts calls that the frame executor made without execute_call(). */
+            virtual void on_calls_executed(const uint32_t& in_n_calls) = 0;
 
             /* False once there is no call left. The call and its chunks stay valid until the next call of this function. */
             virtual bool read_next_call(const Capture::APIDumpLoader::DumpedAPICall** out_call_ptr_ptr) = 0;

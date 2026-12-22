@@ -65,7 +65,7 @@
 <tr><td><code>IFrameExecutor</code></td><td>Plays the calls of one frame. It reads them from the <code>IFrameHost</code> (the engine), may keep them, and executes them through the host, in any order and any number of times. The engine presents the frame and pauses between two frames. <code>SequentialFrameExecutor</code> is the default: each call is executed as it is read. An executor can wrap another (it is given a host that waits when the call which ends a frame is read, for instance).</td></tr>
 <tr><td><code>ICallExecutor</code></td><td>Replays the calls of an API. <code>ReplayEngine::add_call_executor</code> replaces the one of an API. It can read and write the back buffer, save and put back the state of the device, and tell when a call is executed if its frame is played again (<code>get_execution_class</code>).</td></tr>
 <tr><td>Hooks of <code>D3D7CallExecutor</code></td><td>A class that derives from it can make an object twice, or use another object than the one the replay made: <code>after_call</code>, <code>take_object</code>, <code>resolve_object</code>, <code>on_object_registered</code>, <code>on_object_released</code>, <code>on_object_gone</code> and <code>on_reset</code>, with <code>run_handler</code> and <code>release_object_reference</code> to work with.</td></tr>
-<tr><td><code>ICallInterceptor</code></td><td>Sees every call before and after it is replayed, and may skip it.</td></tr>
+<tr><td><code>ICallInterceptor</code></td><td>Sees every call before and after it is replayed, and may skip it. One that has no use for the OpenGL calls that only give vertices says so (<code>needs_vertex_calls()</code>); if none has, the frame executor may make those calls itself.</td></tr>
 </table>
 </main>
 </body>
