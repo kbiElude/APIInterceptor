@@ -26,6 +26,15 @@ void Replay::ReplayEngineDLL::D3DCallExecutor::add_method(const APIInterceptor::
                                                           const InvokeFuncPtr&               in_invoke_func_ptr,
                                                           const size_t&                      in_n_head_arguments)
 {
+    constexpr char CREATE_PREFIX_I8VEC[] = "Create";
+
+    if (::strncmp(in_method_name_ptr,
+                  CREATE_PREFIX_I8VEC,
+                  sizeof(CREATE_PREFIX_I8VEC) - 1) == 0)
+    {
+        m_create_function_set.insert(in_function);
+    }
+
     if (::strcmp(in_method_name_ptr,
                  "AddRef") == 0)
     {
@@ -310,6 +319,60 @@ bool Replay::ReplayEngineDLL::D3DCallExecutor::is_ignored_method(const char* in_
             result = true;
 
             break;
+        }
+    }
+
+    return result;
+}
+
+bool Replay::ReplayEngineDLL::D3DCallExecutor::needs_recorded_order(const std::vector<Capture::APIDumpLoader::DumpedAPICall>& in_call_vec) const
+{
+    std::unordered_set<uint64_t> destroyed_address_set;
+    bool                         result = false;
+
+    for (const auto& call : in_call_vec)
+    {
+        if (call.func == m_api_ptr->get_reset_function() )
+        {
+            result = true;
+
+            break;
+        }
+
+        if (m_release_function_set.find(call.func) != m_release_function_set.end() )
+        {
+            uint32_t n_references = 1;
+
+            /* Release() gives the number of references that are left. */
+            if (call.returned_value_ptr != nullptr)
+            {
+                read_number(*call.returned_value_ptr,
+                            &n_references);
+            }
+
+            if (n_references            == 0    &&
+                call.arg_in_vec.empty() == false)
+            {
+                destroyed_address_set.insert(call.arg_in_vec.at(0).get_ptr_as_u64() );
+            }
+        }
+
+        /* A method that only hands out an object (GetBackBuffer) may give the address again: the object was never gone. */
+        if (destroyed_address_set.empty()         == false                       &&
+            m_create_function_set.find(call.func) != m_create_function_set.end() )
+        {
+            for (const auto& argument : call.arg_out_vec)
+            {
+                if (argument.type == APIInterceptor::ARGTYPE_VOID_PTR)
+                {
+                    const uint64_t created_address = argument.get_ptr_as_u64();
+
+                    if (destroyed_address_set.count(created_address) != 0)
+                    {
+                        result = true;
+                    }
+                }
+            }
         }
     }
 

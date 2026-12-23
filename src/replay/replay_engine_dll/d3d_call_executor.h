@@ -36,11 +36,17 @@ namespace Replay
                                                std::string*                                 out_error_ptr)         override;
             CallSupport    get_call_support   (const APIInterceptor::APIFunction&           in_function)     const override;
             ExecutionClass get_execution_class(const Capture::APIDumpLoader::DumpedAPICall& in_call)         const override;
-            void           on_frame_presented ()                                                                   override;
-            bool           read_back_buffer   (std::vector<uint8_t>*                        out_pixel_u8_vec_ptr,
-                                               FrameImage*                                  out_image_ptr)         override;
-            void           reset              ()                                                                   override;
-            bool           write_back_buffer  (const std::vector<uint8_t>&                  in_pixel_u8_vec)       override;
+
+            /* A frame that resets the device does (the objects of the device have to be gone before), and so does one that creates an object at the address of another
+             * that it has destroyed (what the address stands for changes in the frame).
+             */
+            bool needs_recorded_order(const std::vector<Capture::APIDumpLoader::DumpedAPICall>& in_call_vec) const override;
+
+            void on_frame_presented()                                                override;
+            bool read_back_buffer  (std::vector<uint8_t>*       out_pixel_u8_vec_ptr,
+                                    FrameImage*                 out_image_ptr)       override;
+            void reset             ()                                                override;
+            bool write_back_buffer (const std::vector<uint8_t>& in_pixel_u8_vec)     override;
 
         protected:
             typedef bool (*InvokeFuncPtr)(D3DReplayContext* in_context_ptr,
@@ -113,6 +119,7 @@ namespace Replay
             const ID3DReplayApi*                                           m_api_ptr;
             std::vector<uint8_t>                                           m_capture_u8_vec;
             D3DReplayContext                                               m_context;
+            std::unordered_set<APIInterceptor::APIFunction>                m_create_function_set;
             std::unordered_map<APIInterceptor::APIFunction, MethodInvoker> m_invoker_map;
             D3DLockReplayer                                                m_lock_replayer;
             HMODULE                                                        m_module;

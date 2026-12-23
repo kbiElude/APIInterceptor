@@ -10,6 +10,7 @@
 #include "types.h"
 #include <functional>
 #include <stdint.h>
+#include <vector>
 
 namespace Replay
 {
@@ -42,6 +43,16 @@ namespace Replay
                 (void) in_call;
 
                 return ExecutionClass::FIRST_TIME_ONLY;
+            }
+
+            /* Whether the calls of the frame, all of them, can only be made once and in the order they have. An execution class makes some calls of a frame late (what
+             * destroys objects), and some frames do not work that way.
+             */
+            virtual bool needs_recorded_order(const std::vector<Capture::APIDumpLoader::DumpedAPICall>& in_call_vec) const
+            {
+                (void) in_call_vec;
+
+                return false;
             }
 
             /* A frame of the workload has been replayed. */
