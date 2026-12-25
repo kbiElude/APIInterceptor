@@ -4,29 +4,54 @@
  */
 #include "d3d_call_executor.h"
 
+#include "capture/api_dump_loader/api_info.h"
 #include "common/vtable.h"
 #include "d3d_format_bgra8_converter.h"
+#include <stdio.h>
 #include <string.h>
 
 Replay::ReplayEngineDLL::D3DCallExecutor::D3DCallExecutor(ObjectRemapper*      in_remapper_ptr,
                                                           const ID3DReplayApi* in_api_ptr)
-    :m_api_ptr            (in_api_ptr),
-     m_context            (in_remapper_ptr,
-                           in_api_ptr),
-     m_lock_replayer      (&m_context),
-     m_module             (nullptr),
-     m_scratch_device_ptr (nullptr),
-     m_scratch_surface_ptr(nullptr)
+    :m_api_object_release_function(APIInterceptor::APIFUNCTION_UNKNOWN),
+     m_api_ptr                    (in_api_ptr),
+     m_context                    (in_remapper_ptr,
+                                   in_api_ptr),
+     m_lock_replayer              (&m_context),
+     m_module                     (nullptr),
+     m_scratch_device_ptr         (nullptr),
+     m_scratch_surface_ptr        (nullptr)
 {
     /* Stub */
 }
 
 void Replay::ReplayEngineDLL::D3DCallExecutor::add_method(const APIInterceptor::APIFunction& in_function,
+                                                          const char*                        in_interface_name_ptr,
                                                           const char*                        in_method_name_ptr,
                                                           const InvokeFuncPtr&               in_invoke_func_ptr,
                                                           const size_t&                      in_n_head_arguments)
 {
     constexpr char CREATE_PREFIX_I8VEC[] = "Create";
+
+    const char* const api_object_interface_name_ptr = m_api_ptr->get_api_object_interface_name_ptr();
+    D3DApiObjectUse   api_object_use                = D3DApiObjectUse::NONE;
+    const bool        is_api_object_method          = (::strcmp(in_interface_name_ptr,
+                                                                api_object_interface_name_ptr) == 0);
+
+    if (in_function == m_api_ptr->get_create_device_function() )
+    {
+        api_object_use = D3DApiObjectUse::CREATES_DEVICE;
+    }
+    else
+    if (is_api_object_method)
+    {
+        api_object_use = D3DApiObjectUse::QUERIES;
+    }
+    else
+    if (::strcmp(in_method_name_ptr,
+                 "GetDirect3D") == 0)
+    {
+        api_object_use = D3DApiObjectUse::HANDS_OUT;
+    }
 
     if (::strncmp(in_method_name_ptr,
                   CREATE_PREFIX_I8VEC,
@@ -45,10 +70,15 @@ void Replay::ReplayEngineDLL::D3DCallExecutor::add_method(const APIInterceptor::
                  "Release") == 0)
     {
         m_release_function_set.insert(in_function);
+
+        if (is_api_object_method)
+        {
+            m_api_object_release_function = in_function;
+        }
     }
     else
     {
-        m_invoker_map[in_function] = {in_invoke_func_ptr, in_n_head_arguments};
+        m_invoker_map[in_function] = {api_object_use, in_invoke_func_ptr, in_n_head_arguments};
     }
 }
 
@@ -176,6 +206,17 @@ bool Replay::ReplayEngineDLL::D3DCallExecutor::execute(const Capture::APIDumpLoa
         goto end;
     }
 
+    if (invoker_iterator                        != m_invoker_map.end()     &&
+        invoker_iterator->second.api_object_use == D3DApiObjectUse::QUERIES)
+    {
+        if (skip_foreign_query(in_call) )
+        {
+            result = true;
+
+            goto end;
+        }
+    }
+
     m_context.begin_call(&in_call,
                          &in_chunk_source,
                          (invoker_iterator != m_invoker_map.end() ) ? invoker_iterator->second.n_head_arguments
@@ -214,6 +255,29 @@ bool Replay::ReplayEngineDLL::D3DCallExecutor::execute(const Capture::APIDumpLoa
     }
 
 end:
+    return result;
+}
+
+Replay::ReplayEngineDLL::D3DApiObjectUse Replay::ReplayEngineDLL::D3DCallExecutor::get_api_object_use(const APIInterceptor::APIFunction& in_function) const
+{
+    const auto      invoker_iterator = m_invoker_map.find(in_function);
+    D3DApiObjectUse result           = D3DApiObjectUse::NONE;
+
+    if (in_function == m_api_ptr->get_create_api_function() )
+    {
+        result = D3DApiObjectUse::CREATES;
+    }
+    else
+    if (in_function == m_api_object_release_function)
+    {
+        result = D3DApiObjectUse::RELEASES;
+    }
+    else
+    if (invoker_iterator != m_invoker_map.end() )
+    {
+        result = invoker_iterator->second.api_object_use;
+    }
+
     return result;
 }
 
@@ -341,16 +405,9 @@ bool Replay::ReplayEngineDLL::D3DCallExecutor::needs_recorded_order(const std::v
 
         if (m_release_function_set.find(call.func) != m_release_function_set.end() )
         {
-            uint32_t n_references = 1;
+            const bool is_object_gone = Capture::APIDumpLoader::is_last_release(call);
 
-            /* Release() gives the number of references that are left. */
-            if (call.returned_value_ptr != nullptr)
-            {
-                read_number(*call.returned_value_ptr,
-                            &n_references);
-            }
-
-            if (n_references            == 0    &&
+            if (is_object_gone                   &&
                 call.arg_in_vec.empty() == false)
             {
                 destroyed_address_set.insert(call.arg_in_vec.at(0).get_ptr_as_u64() );
@@ -590,6 +647,31 @@ void Replay::ReplayEngineDLL::D3DCallExecutor::reset()
     release_device_objects       ();
     m_lock_replayer.reset        ();
     m_context.release_all_objects();
+}
+
+bool Replay::ReplayEngineDLL::D3DCallExecutor::skip_foreign_query(const Capture::APIDumpLoader::DumpedAPICall& in_call)
+{
+    const auto&    object_argument = in_call.arg_in_vec.at(0);
+    const uint64_t dumped_object   = object_argument.get_ptr_as_u64();
+    uint64_t       live_object     = 0;
+    const bool     is_foreign      = (m_context.get_live_handle(m_api_ptr->get_object_kind(),
+                                                                object_argument,
+                                                               &live_object) == false);
+
+    if (is_foreign)
+    {
+        const bool is_first_query = m_foreign_api_object_set.insert(dumped_object).second;
+
+        if (is_first_query)
+        {
+            ::fprintf(stderr,
+                      "Replay warning: the creation of the %s object 0x%llx is not in the workload (a component of the system may have made it). The queries on it are skipped.\n",
+                      m_api_ptr->get_api_object_interface_name_ptr(),
+                      static_cast<unsigned long long>(dumped_object) );
+        }
+    }
+
+    return is_foreign;
 }
 
 void Replay::ReplayEngineDLL::D3DCallExecutor::unlock_back_buffer_image(BackBufferImage* inout_image_ptr)

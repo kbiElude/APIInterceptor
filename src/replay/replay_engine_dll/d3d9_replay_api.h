@@ -17,22 +17,23 @@ namespace Replay
             /* The only one: it has no state. */
             static const D3D9ReplayApi* get_ptr();
 
-            bool                                 can_replay_other_pointer_size   () const override;
-            const char*                          get_api_name_ptr                () const override;
-            APIInterceptor::APIFunction          get_create_api_function         () const override;
-            const char*                          get_create_api_function_name_ptr() const override;
-            APIInterceptor::APIFunction          get_create_device_function      () const override;
-            const std::vector<D3DExtraBinding>&  get_extra_binding_vec           () const override;
-            const std::vector<D3DHandleBinding>& get_handle_binding_vec          () const override;
-            const std::vector<D3DLockSpec>&      get_lock_spec_vec               () const override;
-            const wchar_t*                       get_module_name_ptr             () const override;
-            ObjectKind                           get_object_kind                 () const override;
-            APIInterceptor::APIFunction          get_reset_function              () const override;
-            D3DResourceSize                      get_resource_size               (void*              in_object_ptr,
-                                                                                  const D3DLockSpec& in_lock_spec,
-                                                                                  const uint32_t&    in_level) const override;
-            APIInterceptor::APIFunction          get_surface_lock_function       () const override;
-            APIInterceptor::APIFunction          get_surface_unlock_function     () const override;
+            bool                                 can_replay_other_pointer_size    () const override;
+            const char*                          get_api_name_ptr                 () const override;
+            const char*                          get_api_object_interface_name_ptr() const override;
+            APIInterceptor::APIFunction          get_create_api_function          () const override;
+            const char*                          get_create_api_function_name_ptr () const override;
+            APIInterceptor::APIFunction          get_create_device_function       () const override;
+            const std::vector<D3DExtraBinding>&  get_extra_binding_vec            () const override;
+            const std::vector<D3DHandleBinding>& get_handle_binding_vec           () const override;
+            const std::vector<D3DLockSpec>&      get_lock_spec_vec                () const override;
+            const wchar_t*                       get_module_name_ptr              () const override;
+            ObjectKind                           get_object_kind                  () const override;
+            APIInterceptor::APIFunction          get_reset_function               () const override;
+            D3DResourceSize                      get_resource_size                (void*              in_object_ptr,
+                                                                                   const D3DLockSpec& in_lock_spec,
+                                                                                   const uint32_t&    in_level) const override;
+            APIInterceptor::APIFunction          get_surface_lock_function        () const override;
+            APIInterceptor::APIFunction          get_surface_unlock_function      () const override;
         };
     }
 }

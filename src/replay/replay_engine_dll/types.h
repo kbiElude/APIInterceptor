@@ -49,6 +49,17 @@ namespace Replay
             void*    vertex_buffer_ptr = nullptr;
         };
 
+        /* What a function does with the object that a Direct3D 8 or 9 application starts with (IDirect3D8, IDirect3D9). */
+        enum class D3DApiObjectUse
+        {
+            CREATES,        /* returns a new one                                                                      */
+            CREATES_DEVICE, /* makes a device with it                                                                 */
+            HANDS_OUT,      /* gives the one of a device                                                              */
+            NONE,           /* is for something else, or only adds a reference                                        */
+            QUERIES,        /* asks it about the adapters, or for another interface: nothing that is drawn needs that */
+            RELEASES
+        };
+
         /* When the calls of a frame that is executed more than once are executed. */
         enum class ExecutionClass
         {

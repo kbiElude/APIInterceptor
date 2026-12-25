@@ -2,8 +2,8 @@
  *
  * This code is licensed under MIT license (see LICENSE.txt for details)
  *
- * What the tools which read a workload need to know about the API functions: which API a function belongs to, and
- * whether it ends a frame.
+ * What the tools which read a workload need to know about the API functions: which API a function belongs to, whether it ends a frame, and whether
+ * it destroys an object.
  */
 #ifndef APIDUMPLOADER_API_INFO_H
 #define APIDUMPLOADER_API_INFO_H
@@ -26,6 +26,9 @@ namespace Capture
 
         /* True for calls which end a frame (a present, a flip, a blit to the screen: see common/frame_boundary.h). */
         bool is_frame_boundary(const DumpedAPICall& in_call);
+
+        /* For a call of a Release() method: true if it says that no reference is left, i.e. the object is gone. */
+        bool is_last_release(const DumpedAPICall& in_call);
 
         bool parse_api_group_name(const char* in_name_ptr,
                                   APIGroup*   out_group_ptr);

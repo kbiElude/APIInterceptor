@@ -18,6 +18,11 @@ const char* Replay::ReplayEngineDLL::D3D9ReplayApi::get_api_name_ptr() const
     return "D3D9";
 }
 
+const char* Replay::ReplayEngineDLL::D3D9ReplayApi::get_api_object_interface_name_ptr() const
+{
+    return "IDirect3D9";
+}
+
 APIInterceptor::APIFunction Replay::ReplayEngineDLL::D3D9ReplayApi::get_create_api_function() const
 {
     return APIInterceptor::APIFUNCTION_D3D9_DIRECT3DCREATE9;

@@ -24,6 +24,9 @@ namespace Replay
             /* As it is called in messages, e.g. "D3D8". */
             virtual const char* get_api_name_ptr() const = 0;
 
+            /* The interface of the first object, e.g. "IDirect3D8". */
+            virtual const char* get_api_object_interface_name_ptr() const = 0;
+
             /* The function of the DLL that creates the first object, e.g. Direct3DCreate8(). It takes a UINT. */
             virtual APIInterceptor::APIFunction get_create_api_function         () const = 0;
             virtual const char*                 get_create_api_function_name_ptr() const = 0;

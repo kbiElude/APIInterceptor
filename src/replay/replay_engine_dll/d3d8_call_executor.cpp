@@ -24,6 +24,7 @@ Replay::ReplayEngineDLL::D3D8CallExecutor::D3D8CallExecutor(ObjectRemapper* in_r
             constexpr size_t N_ARGUMENTS = MethodReplay::get_n_arguments(); \
             \
             add_method(APIInterceptor::APIFUNCTION_D3D8_##INTERFACE_TAG##_##METHOD_TAG, \
+                       #interface_name, \
                        #method_name, \
                        &MethodReplay::invoke, \
                        N_ARGUMENTS); \

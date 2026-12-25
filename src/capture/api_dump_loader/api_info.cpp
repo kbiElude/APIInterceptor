@@ -4,6 +4,7 @@
  */
 #include "capture/api_dump_loader/api_info.h"
 #include "capture/api_dump_loader/api_dump_loader.h"
+#include "common/argument_reader.h"
 #include "common/frame_boundary.h"
 #include "common/macros.h"
 #include <string.h>
@@ -151,6 +152,20 @@ bool Capture::APIDumpLoader::is_frame_boundary(const DumpedAPICall& in_call)
     return APIInterceptor::is_frame_boundary(in_call.func,
                                              static_cast<uint32_t>(in_call.arg_in_vec.size() ),
                                              in_call.arg_in_vec.data() );
+}
+
+bool Capture::APIDumpLoader::is_last_release(const DumpedAPICall& in_call)
+{
+    uint32_t n_references = 1;
+
+    /* Release() gives the number of references that are left. */
+    if (in_call.returned_value_ptr != nullptr)
+    {
+        APIInterceptor::read_number(*in_call.returned_value_ptr,
+                                    &n_references);
+    }
+
+    return (n_references == 0);
 }
 
 bool Capture::APIDumpLoader::parse_api_group_name(const char* in_name_ptr,

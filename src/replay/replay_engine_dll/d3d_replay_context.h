@@ -34,7 +34,7 @@ namespace Replay
                             const IChunkSource*                          in_chunk_source_ptr,
                             const size_t&                                in_n_head_arguments);
 
-            /* An argument asks for an object: if the call fails, so does the replay. */
+            /* An argument asks for an object, which the application got: if the call fails, so does the replay. */
             void expect_creation();
 
             /* The object has been destroyed (its last reference is gone). */

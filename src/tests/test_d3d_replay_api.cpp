@@ -9,8 +9,11 @@
 #include "d3d8_replay_api.h"
 #include "d3d9_call_executor.h"
 #include "d3d9_replay_api.h"
+#include "d3d9_replay_traits.h"
+#include "d3d_argument_restorer.h"
 #include "interception/core/D3D8Utils/methods.h"
 #include "interception/core/D3D9Utils/methods.h"
+#include "map_chunk_source.h"
 #include "object_remapper.h"
 #include <gtest/gtest.h>
 #include <set>
@@ -213,4 +216,116 @@ TEST(D3DReplayApi, AFrameNeedsItsOrderWhenItResetsTheDeviceOrReusesTheAddressOfA
     }
 
     EXPECT_FALSE(d3d9_executor.needs_recorded_order(CallVector() ) );
+}
+
+TEST(D3DReplayApi, AForeignApiObjectIsOnlyQueriedAndNoDeviceIsMadeOfIt)
+{
+    constexpr uint64_t FOREIGN_OBJECT_ADDRESS     = 0x1000;
+    constexpr size_t   N_CREATE_DEVICE_PARAMETERS = 6;
+
+    Tests::MapChunkSource                     chunk_source;
+    Replay::ReplayEngineDLL::ObjectRemapper   remapper;
+    Replay::ReplayEngineDLL::D3D8CallExecutor d3d8_executor(&remapper);
+    Replay::ReplayEngineDLL::D3D9CallExecutor d3d9_executor(&remapper);
+
+    chunk_source.pointer_n_bytes = sizeof(void*);
+
+    const auto execute_func = [&](const APIInterceptor::APIFunction&      in_function,
+                                  const size_t&                           in_n_parameters,
+                                  Replay::ReplayEngineDLL::ICallExecutor* in_executor_ptr)
+    {
+        Capture::APIDumpLoader::DumpedAPICall call;
+        std::string                           error;
+        const auto                            null_argument   = APIInterceptor::APIFunctionArgument::create_void_ptr(nullptr);
+        const auto                            object_argument = APIInterceptor::APIFunctionArgument::create_void_ptr(reinterpret_cast<const void*>(static_cast<uintptr_t>(FOREIGN_OBJECT_ADDRESS) ) );
+
+        call.arg_in_vec = std::vector<APIInterceptor::APIFunctionArgument>(1 + in_n_parameters,
+                                                                           null_argument);
+        call.func       = in_function;
+
+        call.arg_in_vec.at(0) = object_argument;
+
+        const bool result = in_executor_ptr->execute(call,
+                                                     chunk_source,
+                                                    &error);
+
+        EXPECT_EQ(result,
+                  error.empty() );
+
+        return result;
+    };
+
+    EXPECT_TRUE (execute_func(APIInterceptor::APIFUNCTION_D3D8_IDIRECT3D8_GETADAPTERCOUNT, 0,                          &d3d8_executor) );
+    EXPECT_TRUE (execute_func(APIInterceptor::APIFUNCTION_D3D8_IDIRECT3D8_RELEASE,         0,                          &d3d8_executor) );
+    EXPECT_FALSE(execute_func(APIInterceptor::APIFUNCTION_D3D8_IDIRECT3D8_CREATEDEVICE,    N_CREATE_DEVICE_PARAMETERS, &d3d8_executor) );
+    EXPECT_TRUE (execute_func(APIInterceptor::APIFUNCTION_D3D9_IDIRECT3D9_GETADAPTERCOUNT, 0,                          &d3d9_executor) );
+    EXPECT_TRUE (execute_func(APIInterceptor::APIFUNCTION_D3D9_IDIRECT3D9_RELEASE,         0,                          &d3d9_executor) );
+    EXPECT_FALSE(execute_func(APIInterceptor::APIFUNCTION_D3D9_IDIRECT3D9_CREATEDEVICE,    N_CREATE_DEVICE_PARAMETERS, &d3d9_executor) );
+
+    /* A device is no API object: a query on one that the replay has not got is a failure. */
+    EXPECT_FALSE(execute_func(APIInterceptor::APIFUNCTION_D3D9_IDIRECT3DDEVICE9_GETAVAILABLETEXTUREMEM, 0, &d3d9_executor) );
+}
+
+TEST(D3DReplayApi, AnObjectIsExpectedOnlyIfTheApplicationGotOne)
+{
+    typedef Replay::ReplayEngineDLL::D3DRestore::ArgumentRestorer<Replay::ReplayEngineDLL::D3D9ReplayTraits,
+                                                                  Interception::Hooks::D3D9::IDirect3DSurface9**,
+                                                                  Interception::Hooks::Common::ArgumentCategory::OBJECT_OUT> SurfaceRestorer;
+
+    Tests::MapChunkSource                     chunk_source;
+    Replay::ReplayEngineDLL::ObjectRemapper   remapper;
+    Replay::ReplayEngineDLL::D3DReplayContext context(&remapper,
+                                                       Replay::ReplayEngineDLL::D3D9ReplayApi::get_ptr() );
+
+    const auto make_pointer_func = [](const uintptr_t& in_address)
+    {
+        return APIInterceptor::APIFunctionArgument::create_void_ptr(reinterpret_cast<const void*>(in_address) );
+    };
+    const auto is_expected_func  = [&](const std::vector<APIInterceptor::APIFunctionArgument>& in_out_argument_vec)
+    {
+        Capture::APIDumpLoader::DumpedAPICall call;
+        std::string                           error;
+        SurfaceRestorer                       restorer;
+
+        call.arg_in_vec  = {make_pointer_func(0x1000)}; /* where the application wanted the object */
+        call.arg_out_vec = in_out_argument_vec;
+        call.func        = APIInterceptor::APIFUNCTION_D3D9_IDIRECT3DDEVICE9_GETRENDERTARGET;
+
+        context.begin_call(&call,
+                           &chunk_source,
+                            1); /* in_n_head_arguments */
+
+        EXPECT_TRUE(restorer.prepare(&context,
+                                      0, /* in_n_argument */
+                                     &error) );
+
+        return context.is_creation_expected();
+    };
+
+    EXPECT_FALSE(is_expected_func({make_pointer_func(0)}) );
+    EXPECT_TRUE (is_expected_func({make_pointer_func(0x2000)}) );
+    EXPECT_TRUE (is_expected_func({}) ); /* the dump does not say */
+}
+
+TEST(D3DReplayApi, TheMethodsOfTheApiObjectAreToldApartByWhatTheyDoWithIt)
+{
+    typedef Replay::ReplayEngineDLL::D3DApiObjectUse D3DApiObjectUse;
+
+    Replay::ReplayEngineDLL::ObjectRemapper   remapper;
+    Replay::ReplayEngineDLL::D3D8CallExecutor d3d8_executor(&remapper);
+    Replay::ReplayEngineDLL::D3D9CallExecutor d3d9_executor(&remapper);
+
+    EXPECT_EQ(d3d8_executor.get_api_object_use(APIInterceptor::APIFUNCTION_D3D8_DIRECT3DCREATE8),               D3DApiObjectUse::CREATES);
+    EXPECT_EQ(d3d8_executor.get_api_object_use(APIInterceptor::APIFUNCTION_D3D8_IDIRECT3D8_CREATEDEVICE),       D3DApiObjectUse::CREATES_DEVICE);
+    EXPECT_EQ(d3d8_executor.get_api_object_use(APIInterceptor::APIFUNCTION_D3D8_IDIRECT3D8_GETDEVICECAPS),      D3DApiObjectUse::QUERIES);
+    EXPECT_EQ(d3d8_executor.get_api_object_use(APIInterceptor::APIFUNCTION_D3D8_IDIRECT3D8_RELEASE),            D3DApiObjectUse::RELEASES);
+    EXPECT_EQ(d3d8_executor.get_api_object_use(APIInterceptor::APIFUNCTION_D3D8_IDIRECT3DDEVICE8_GETDIRECT3D),  D3DApiObjectUse::HANDS_OUT);
+    EXPECT_EQ(d3d9_executor.get_api_object_use(APIInterceptor::APIFUNCTION_D3D9_DIRECT3DCREATE9),               D3DApiObjectUse::CREATES);
+    EXPECT_EQ(d3d9_executor.get_api_object_use(APIInterceptor::APIFUNCTION_D3D9_IDIRECT3D9_ADDREF),             D3DApiObjectUse::NONE);
+    EXPECT_EQ(d3d9_executor.get_api_object_use(APIInterceptor::APIFUNCTION_D3D9_IDIRECT3D9_CREATEDEVICE),       D3DApiObjectUse::CREATES_DEVICE);
+    EXPECT_EQ(d3d9_executor.get_api_object_use(APIInterceptor::APIFUNCTION_D3D9_IDIRECT3D9_QUERYINTERFACE),     D3DApiObjectUse::QUERIES);
+    EXPECT_EQ(d3d9_executor.get_api_object_use(APIInterceptor::APIFUNCTION_D3D9_IDIRECT3D9_RELEASE),            D3DApiObjectUse::RELEASES);
+    EXPECT_EQ(d3d9_executor.get_api_object_use(APIInterceptor::APIFUNCTION_D3D9_IDIRECT3DDEVICE9_GETDEVICECAPS), D3DApiObjectUse::NONE);
+    EXPECT_EQ(d3d9_executor.get_api_object_use(APIInterceptor::APIFUNCTION_D3D9_IDIRECT3DDEVICE9_GETDIRECT3D),  D3DApiObjectUse::HANDS_OUT);
+    EXPECT_EQ(d3d9_executor.get_api_object_use(APIInterceptor::APIFUNCTION_D3D9_IDIRECT3DDEVICE9_RELEASE),      D3DApiObjectUse::NONE);
 }

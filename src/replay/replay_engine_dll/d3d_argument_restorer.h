@@ -284,9 +284,17 @@ namespace Replay
                         m_has_pointer = (argument_ptr->get_ptr_as_u64() != 0);
                     }
 
+                    /* A call may have given no object to the application, either (GetRenderTarget() for a target that is not set). */
                     if (m_has_pointer)
                     {
-                        in_context_ptr->expect_creation();
+                        const auto out_argument_ptr = in_context_ptr->get_out_argument_ptr(in_n_argument);
+                        const bool is_null_recorded = (out_argument_ptr                   != nullptr &&
+                                                       out_argument_ptr->get_ptr_as_u64() == 0);
+
+                        if (is_null_recorded == false)
+                        {
+                            in_context_ptr->expect_creation();
+                        }
                     }
 
                     return true;

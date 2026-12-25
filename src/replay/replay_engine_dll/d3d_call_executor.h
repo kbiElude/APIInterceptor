@@ -31,11 +31,12 @@ namespace Replay
             D3DCallExecutor(ObjectRemapper*      in_remapper_ptr,
                             const ID3DReplayApi* in_api_ptr);
 
-            bool           execute            (const Capture::APIDumpLoader::DumpedAPICall& in_call,
-                                               const IChunkSource&                          in_chunk_source,
-                                               std::string*                                 out_error_ptr)         override;
-            CallSupport    get_call_support   (const APIInterceptor::APIFunction&           in_function)     const override;
-            ExecutionClass get_execution_class(const Capture::APIDumpLoader::DumpedAPICall& in_call)         const override;
+            bool            execute            (const Capture::APIDumpLoader::DumpedAPICall& in_call,
+                                                const IChunkSource&                          in_chunk_source,
+                                                std::string*                                 out_error_ptr)         override;
+            D3DApiObjectUse get_api_object_use (const APIInterceptor::APIFunction&           in_function)     const override;
+            CallSupport     get_call_support   (const APIInterceptor::APIFunction&           in_function)     const override;
+            ExecutionClass  get_execution_class(const Capture::APIDumpLoader::DumpedAPICall& in_call)         const override;
 
             /* A frame that resets the device does (the objects of the device have to be gone before), and so does one that creates an object at the address of another
              * that it has destroyed (what the address stands for changes in the frame).
@@ -54,6 +55,7 @@ namespace Replay
 
             /* A method that the replay does (see D3DReplay::Invoker), or AddRef() and Release(), which it does its own way. */
             void                    add_method (const APIInterceptor::APIFunction& in_function,
+                                                const char*                        in_interface_name_ptr,
                                                 const char*                        in_method_name_ptr,
                                                 const InvokeFuncPtr&               in_invoke_func_ptr,
                                                 const size_t&                      in_n_head_arguments);
@@ -71,8 +73,9 @@ namespace Replay
             /* The replay of a method, and how many arguments the method itself has (the dumper adds some). */
             struct MethodInvoker
             {
-                InvokeFuncPtr invoke_func_ptr;
-                size_t        n_head_arguments;
+                D3DApiObjectUse api_object_use;
+                InvokeFuncPtr   invoke_func_ptr;
+                size_t          n_head_arguments;
             };
 
             /* The back buffer copied into an image surface that is locked; what write_back_buffer() puts in it goes back. */
@@ -112,14 +115,22 @@ namespace Replay
                                           BackBufferImage*                             out_image_ptr);
             bool release                 (const Capture::APIDumpLoader::DumpedAPICall& in_call);
             void release_scratch_surface ();
+
+            /* True, with a warning for the first one of each object, if the call only queries an API object whose creation is not in the workload: the
+             * application has not made it, a component of the system has (e.g. the video renderer of DirectShow).
+             */
+            bool skip_foreign_query      (const Capture::APIDumpLoader::DumpedAPICall& in_call);
+
             void unlock_back_buffer_image(BackBufferImage*                             inout_image_ptr);
 
 
             std::unordered_set<APIInterceptor::APIFunction>                m_add_reference_function_set;
+            APIInterceptor::APIFunction                                    m_api_object_release_function;
             const ID3DReplayApi*                                           m_api_ptr;
             std::vector<uint8_t>                                           m_capture_u8_vec;
             D3DReplayContext                                               m_context;
             std::unordered_set<APIInterceptor::APIFunction>                m_create_function_set;
+            std::unordered_set<uint64_t>                                   m_foreign_api_object_set; /* the API objects (as the dump has them) that were warned about */
             std::unordered_map<APIInterceptor::APIFunction, MethodInvoker> m_invoker_map;
             D3DLockReplayer                                                m_lock_replayer;
             HMODULE                                                        m_module;

@@ -21,6 +21,12 @@ namespace
     constexpr uint32_t N_READER_THREADS_32_BIT = 3;
 
     /* What the engine's executor of the function's API says of it. */
+    Replay::ReplayEngineDLL::D3DApiObjectUse get_api_object_use(const Replay::ReplayEngineDLL::ReplayEngine& in_engine,
+                                                                const APIInterceptor::APIFunction&           in_function)
+    {
+        return in_engine.get_call_executor_ptr(Capture::APIDumpLoader::get_api_group(in_function) )->get_api_object_use(in_function);
+    }
+
     Replay::ReplayEngineDLL::CallSupport get_support(const Replay::ReplayEngineDLL::ReplayEngine& in_engine,
                                                      const APIInterceptor::APIFunction&           in_function)
     {
@@ -109,13 +115,19 @@ int Capture::APIDumpPrinter::verify_replay(const Options& in_options)
     Capture::APIDumpLoader::Workload                segment;
     Replay::ReplayEngineDLL::ReplayEngine           engine;
 
-    const auto get_support_func = [&engine](const APIInterceptor::APIFunction& in_function)
+    const auto get_api_object_use_func = [&engine](const APIInterceptor::APIFunction& in_function)
+    {
+        return get_api_object_use(engine,
+                                  in_function);
+    };
+    const auto get_support_func        = [&engine](const APIInterceptor::APIFunction& in_function)
     {
         return get_support(engine,
                            in_function);
     };
 
-    Replay::ReplayEngineDLL::ReplayCoverage coverage(get_support_func);
+    Replay::ReplayEngineDLL::ReplayCoverage coverage(get_api_object_use_func,
+                                                     get_support_func);
 
     reader_options.n_threads = n_threads;
 
@@ -165,6 +177,22 @@ int Capture::APIDumpPrinter::verify_replay(const Options& in_options)
 
         print_entries(report.function_entry_vec,
                       Replay::ReplayEngineDLL::CallSupport::SKIPPED);
+    }
+
+    if (report.n_foreign_queries != 0)
+    {
+        fprintf(stdout,
+                "  The replay leaves out %llu queries on Direct3D objects whose creation is not in the workload, which is not a failure (a component of the system may have made them).\n",
+                static_cast<unsigned long long>(report.n_foreign_queries) );
+    }
+
+    if (report.n_foreign_device_creations != 0)
+    {
+        fprintf(stdout,
+                "  %llu devices are created with Direct3D objects whose creation is not in the workload, and the replay fails on the first of them: call %llu in frame %llu.\n",
+                static_cast<unsigned long long>(report.n_foreign_device_creations),
+                static_cast<unsigned long long>(report.first_foreign_device_call_index),
+                static_cast<unsigned long long>(report.first_foreign_device_frame_index) );
     }
 
     if (report.n_missing_chunk_references != 0)

@@ -27,6 +27,16 @@ namespace Replay
                                  const IChunkSource&                          in_chunk_source,
                                  std::string*                                 out_error_ptr) = 0;
 
+            /* What a call of the function does with the first object of Direct3D 8 or 9. An application can have one that the workload does not say the creation of (a
+             * component of the system has made it): the replay leaves out the queries on it, and fails if a device is created with it.
+             */
+            virtual D3DApiObjectUse get_api_object_use(const APIInterceptor::APIFunction& in_function) const
+            {
+                (void) in_function;
+
+                return D3DApiObjectUse::NONE;
+            }
+
             /* What replaying a call of the function comes to: it is made, the replay does without it, or the replay fails on it. It depends on the
              * function alone, and is what execute() does, so that a workload can be checked for what the replay cannot do without replaying it.
              */
