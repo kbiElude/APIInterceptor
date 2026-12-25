@@ -23,6 +23,8 @@ const char* Capture::APIDumpNames::get_win_function_name(const APIInterceptor::A
         { APIInterceptor::APIFunction::APIFUNCTION_USER32_MOVEWINDOW, "MoveWindow" },
         { APIInterceptor::APIFunction::APIFUNCTION_USER32_RELEASEDC, "ReleaseDC" },
         { APIInterceptor::APIFunction::APIFUNCTION_USER32_SETWINDOWPOS, "SetWindowPos" },
+        { APIInterceptor::APIFunction::APIFUNCTION_USER32_SHOWWINDOW, "ShowWindow" },
+        { APIInterceptor::APIFunction::APIFUNCTION_USER32_SHOWWINDOWASYNC, "ShowWindowAsync" },
         { APIInterceptor::APIFunction::APIFUNCTION_WGL_WGLCOPYCONTEXT, "wglCopyContext" },
         { APIInterceptor::APIFunction::APIFUNCTION_WGL_WGLCREATECONTEXT, "wglCreateContext" },
         { APIInterceptor::APIFunction::APIFUNCTION_WGL_WGLCREATECONTEXTATTRIBSARB, "wglCreateContextAttribsARB" },

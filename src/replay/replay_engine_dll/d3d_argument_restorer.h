@@ -21,6 +21,7 @@
 #include "d3d_replay_context.h"
 #include "interception/hooks/common/types.h"
 #include "passive_restorer.h"
+#include "win32_call_executor.h"
 #include <string.h>
 #include <string>
 #include <type_traits>
@@ -460,6 +461,8 @@ namespace Replay
 
                     m_value = reinterpret_cast<HWND>(live_window);
                     result  = true;
+
+                    Win32CallExecutor::on_window_drawn_into(m_value);
 
                 end:
                     return result;

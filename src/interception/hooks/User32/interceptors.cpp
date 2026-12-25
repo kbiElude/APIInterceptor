@@ -11,6 +11,8 @@
 #include "interception/hooks/User32/entrypoints/move_window.h"
 #include "interception/hooks/User32/entrypoints/release_dc.h"
 #include "interception/hooks/User32/entrypoints/set_window_pos.h"
+#include "interception/hooks/User32/entrypoints/show_window.h"
+#include "interception/hooks/User32/entrypoints/show_window_async.h"
 #include "interception/hooks/User32/globals.h"
 #include "interception/hooks/User32/interceptors.h"
 
@@ -27,5 +29,7 @@ std::vector<APIInterceptor::FunctionHookTarget> Interception::Hooks::User32::get
         APIInterceptor::FunctionHookTarget(&(PVOID&)Interception::Hooks::User32::g_cached_move_window_func_ptr,            Interception::Hooks::User32::move_window),
         APIInterceptor::FunctionHookTarget(&(PVOID&)Interception::Hooks::User32::g_cached_release_dc_func_ptr,             Interception::Hooks::User32::release_dc),
         APIInterceptor::FunctionHookTarget(&(PVOID&)Interception::Hooks::User32::g_cached_set_window_pos_func_ptr,         Interception::Hooks::User32::set_window_pos),
+        APIInterceptor::FunctionHookTarget(&(PVOID&)Interception::Hooks::User32::g_cached_show_window_async_func_ptr,      Interception::Hooks::User32::show_window_async),
+        APIInterceptor::FunctionHookTarget(&(PVOID&)Interception::Hooks::User32::g_cached_show_window_func_ptr,            Interception::Hooks::User32::show_window),
     };
 }

@@ -5,6 +5,7 @@
 #include "d3d_replay_context.h"
 
 #include "common/vtable.h"
+#include "win32_call_executor.h"
 
 Replay::ReplayEngineDLL::D3DReplayContext::D3DReplayContext(ObjectRemapper*      in_remapper_ptr,
                                                             const ID3DReplayApi* in_api_ptr)
@@ -149,18 +150,6 @@ bool Replay::ReplayEngineDLL::D3DReplayContext::get_live_object(const APIInterce
     return result;
 }
 
-HWND Replay::ReplayEngineDLL::D3DReplayContext::get_live_window(const HWND& in_dumped_window) const
-{
-    uint64_t       live_window  = 0;
-    const uint64_t dumped_value = reinterpret_cast<uint64_t>(in_dumped_window);
-    const bool     is_live      = get_remapper_ptr()->get(ObjectKind::HWND,
-                                                          dumped_value,
-                                                         &live_window);
-
-    return (is_live) ? reinterpret_cast<HWND>(live_window)
-                     : nullptr;
-}
-
 bool Replay::ReplayEngineDLL::D3DReplayContext::is_creation_expected() const
 {
     return m_is_creation_expected;
@@ -259,4 +248,22 @@ void Replay::ReplayEngineDLL::D3DReplayContext::set_device_from_argument(const s
             m_device_ptr = reinterpret_cast<void*>(live_value);
         }
     }
+}
+
+HWND Replay::ReplayEngineDLL::D3DReplayContext::take_drawing_window(const HWND& in_dumped_window) const
+{
+    const uint64_t dumped_value = reinterpret_cast<uint64_t>(in_dumped_window);
+    uint64_t       live_value   = 0;
+    HWND           result       = nullptr;
+
+    if (get_remapper_ptr()->get(ObjectKind::HWND,
+                                dumped_value,
+                               &live_value) )
+    {
+        result = reinterpret_cast<HWND>(live_value);
+
+        Win32CallExecutor::on_window_drawn_into(result);
+    }
+
+    return result;
 }

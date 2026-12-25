@@ -3,7 +3,8 @@
  * This code is licensed under MIT license (see LICENSE.txt for details)
  *
  * Tests for the windows of the replay. The windows that it resizes as the program did (SetWindowPos and MoveWindow): the dump says the area for drawing the window
- * had after the call, and the replay's window gets that area, whatever frame it has. And the windows of a replay that hides them, which stay hidden.
+ * had after the call, and the replay's window gets that area, whatever frame it has. And which windows are visible: those the dump shows (ShowWindow), those the
+ * program draws into, and none in a replay that hides its windows.
  */
 #include <gtest/gtest.h>
 #include "map_chunk_source.h"
@@ -90,21 +91,55 @@ namespace
         return result;
     }
 
-    /* The size of the area for drawing of the window that the replay made for the dumped window. */
-    SIZE get_client_size(Replay::ReplayEngineDLL::ObjectRemapper* in_remapper_ptr)
+    Capture::APIDumpLoader::DumpedAPICall make_show_window_call(const APIInterceptor::APIFunction& in_function,
+                                                                const uint64_t&                    in_dumped_window,
+                                                                const int&                         in_command,
+                                                                const int&                         in_client_width,
+                                                                const int&                         in_client_height)
     {
-        RECT     client    = {};
+        auto result = make_call(in_function);
+
+        result.arg_in_vec.push_back(APIInterceptor::APIFunctionArgument::create_void_ptr(reinterpret_cast<void*>(in_dumped_window) ) );
+        result.arg_in_vec.push_back(APIInterceptor::APIFunctionArgument::create_i32(in_command) );
+
+        add_client_size(in_client_width,
+                        in_client_height,
+                        true, /* in_has_client */
+                       &result);
+
+        return result;
+    }
+
+    /* The window that the replay made for the dumped window. */
+    HWND get_live_window(Replay::ReplayEngineDLL::ObjectRemapper* in_remapper_ptr)
+    {
         uint64_t live_hwnd = 0;
 
         in_remapper_ptr->get(Replay::ReplayEngineDLL::ObjectKind::HWND,
                              DUMPED_HWND,
                             &live_hwnd);
 
-        ::GetClientRect(reinterpret_cast<HWND>(live_hwnd),
+        return reinterpret_cast<HWND>(live_hwnd);
+    }
+
+    /* The size of the area for drawing of that window. */
+    SIZE get_client_size(Replay::ReplayEngineDLL::ObjectRemapper* in_remapper_ptr)
+    {
+        RECT       client      = {};
+        const HWND live_window = get_live_window(in_remapper_ptr);
+
+        ::GetClientRect(live_window,
                        &client);
 
         return SIZE{client.right  - client.left,
                     client.bottom - client.top};
+    }
+
+    bool is_window_visible(Replay::ReplayEngineDLL::ObjectRemapper* in_remapper_ptr)
+    {
+        const HWND live_window = get_live_window(in_remapper_ptr);
+
+        return (::IsWindowVisible(live_window) != FALSE);
     }
 }
 
@@ -348,6 +383,165 @@ TEST(Win32WindowResize, AWindowTheReplayDoesNotHaveIsLeftAlone)
                                                           120,
                                                           0, /* flags */
                                                           true /* in_has_client */),
+                                 source,
+                                &error) ) << error;
+    EXPECT_TRUE(error.empty() );
+
+    executor.shutdown();
+}
+
+TEST(Win32WindowVisibility, AHiddenWindowWithATitleBarStaysHiddenUntilTheProgramDrawsIntoIt)
+{
+    Replay::ReplayEngineDLL::ObjectRemapper    remapper;
+    Replay::ReplayEngineDLL::Win32CallExecutor executor(&remapper,
+                                                        []() {},
+                                                        [](const Replay::ReplayEngineDLL::WindowPlacement&) {});
+    Tests::MapChunkSource                      source;
+    std::string                                error;
+
+    ASSERT_TRUE(executor.execute(make_create_call(WS_OVERLAPPEDWINDOW,
+                                                  200,
+                                                  120),
+                                 source,
+                                &error) ) << error;
+
+    EXPECT_FALSE(is_window_visible(&remapper) );
+
+    Replay::ReplayEngineDLL::Win32CallExecutor::on_window_drawn_into(get_live_window(&remapper) );
+
+    EXPECT_TRUE(is_window_visible(&remapper) );
+
+    executor.shutdown();
+}
+
+TEST(Win32WindowVisibility, AWindowIsShownAndHiddenAsTheDumpSays)
+{
+    Replay::ReplayEngineDLL::ObjectRemapper    remapper;
+    Replay::ReplayEngineDLL::Win32CallExecutor executor(&remapper,
+                                                        []() {},
+                                                        [](const Replay::ReplayEngineDLL::WindowPlacement&) {});
+    Tests::MapChunkSource                      source;
+    std::string                                error;
+
+    const struct
+    {
+        APIInterceptor::APIFunction function;
+        int                         command;
+        bool                        is_visible_after;
+    } step_array[] =
+    {
+        {APIInterceptor::APIFUNCTION_USER32_SHOWWINDOW,      SW_SHOWMINIMIZED, false},
+        {APIInterceptor::APIFUNCTION_USER32_SHOWWINDOW,      SW_SHOWNORMAL,    true},
+        {APIInterceptor::APIFUNCTION_USER32_SHOWWINDOW,      SW_MINIMIZE,      true},
+        {APIInterceptor::APIFUNCTION_USER32_SHOWWINDOWASYNC, SW_HIDE,          false},
+        {APIInterceptor::APIFUNCTION_USER32_SHOWWINDOWASYNC, SW_SHOW,          true},
+    };
+
+    ASSERT_TRUE(executor.execute(make_create_call(POPUP_STYLE,
+                                                  200,
+                                                  120),
+                                 source,
+                                &error) ) << error;
+
+    for (const auto& step : step_array)
+    {
+        ASSERT_TRUE(executor.execute(make_show_window_call(step.function,
+                                                           DUMPED_HWND,
+                                                           step.command,
+                                                           240,
+                                                           130),
+                                     source,
+                                    &error) ) << error;
+
+        EXPECT_EQ(is_window_visible(&remapper),
+                  step.is_visible_after) << "after command " << step.command;
+    }
+
+    EXPECT_EQ(get_client_size(&remapper).cx,
+              240);
+    EXPECT_EQ(get_client_size(&remapper).cy,
+              130);
+
+    executor.shutdown();
+}
+
+TEST(Win32WindowVisibility, AWindowTheProgramHidesStaysHiddenEvenIfItDrawsIntoIt)
+{
+    Replay::ReplayEngineDLL::ObjectRemapper    remapper;
+    Replay::ReplayEngineDLL::Win32CallExecutor executor(&remapper,
+                                                        []() {},
+                                                        [](const Replay::ReplayEngineDLL::WindowPlacement&) {});
+    Tests::MapChunkSource                      source;
+    std::string                                error;
+
+    ASSERT_TRUE(executor.execute(make_create_call(WS_OVERLAPPEDWINDOW,
+                                                  200,
+                                                  120),
+                                 source,
+                                &error) ) << error;
+    ASSERT_TRUE(executor.execute(make_show_window_call(APIInterceptor::APIFUNCTION_USER32_SHOWWINDOW,
+                                                       DUMPED_HWND,
+                                                       SW_HIDE,
+                                                       0,
+                                                       0),
+                                 source,
+                                &error) ) << error;
+
+    Replay::ReplayEngineDLL::Win32CallExecutor::on_window_drawn_into(get_live_window(&remapper) );
+
+    EXPECT_FALSE(is_window_visible(&remapper) );
+
+    executor.shutdown();
+}
+
+TEST(Win32WindowVisibility, NothingShowsAWindowOfAReplayThatHidesThem)
+{
+    Replay::ReplayEngineDLL::ObjectRemapper    remapper;
+    Replay::ReplayEngineDLL::Win32CallExecutor executor(&remapper,
+                                                        []() {},
+                                                        [](const Replay::ReplayEngineDLL::WindowPlacement&) {});
+    Tests::MapChunkSource                      source;
+    std::string                                error;
+
+    executor.set_windows_visible(false);
+
+    ASSERT_TRUE(executor.execute(make_create_call(WS_OVERLAPPEDWINDOW,
+                                                  200,
+                                                  120),
+                                 source,
+                                &error) ) << error;
+
+    Replay::ReplayEngineDLL::Win32CallExecutor::on_window_drawn_into(get_live_window(&remapper) );
+
+    EXPECT_FALSE(is_window_visible(&remapper) );
+
+    ASSERT_TRUE(executor.execute(make_show_window_call(APIInterceptor::APIFUNCTION_USER32_SHOWWINDOW,
+                                                       DUMPED_HWND,
+                                                       SW_SHOWNORMAL,
+                                                       0,
+                                                       0),
+                                 source,
+                                &error) ) << error;
+
+    EXPECT_FALSE(is_window_visible(&remapper) );
+
+    executor.shutdown();
+}
+
+TEST(Win32WindowVisibility, ACallOnAWindowTheReplayDoesNotHaveIsSkipped)
+{
+    Replay::ReplayEngineDLL::ObjectRemapper    remapper;
+    Replay::ReplayEngineDLL::Win32CallExecutor executor(&remapper,
+                                                        []() {},
+                                                        [](const Replay::ReplayEngineDLL::WindowPlacement&) {});
+    Tests::MapChunkSource                      source;
+    std::string                                error;
+
+    EXPECT_TRUE(executor.execute(make_show_window_call(APIInterceptor::APIFUNCTION_USER32_SHOWWINDOW,
+                                                       DUMPED_HWND,
+                                                       SW_SHOWNORMAL,
+                                                       0,
+                                                       0),
                                  source,
                                 &error) ) << error;
     EXPECT_TRUE(error.empty() );

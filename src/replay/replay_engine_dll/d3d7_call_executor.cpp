@@ -10,6 +10,7 @@
 #include "interception/core/D3D7Utils/strided_layout.h"
 #include "interception/core/D3D7Utils/value_readers.h"
 #include "d3d_format_bgra8_converter.h"
+#include "win32_call_executor.h"
 #include <algorithm>
 #include <string.h>
 
@@ -2208,6 +2209,8 @@ bool Replay::ReplayEngineDLL::D3D7CallExecutor::set_cooperative_level(std::strin
                                              &live_window) )
         {
             m_window = reinterpret_cast<HWND>(live_window);
+
+            Win32CallExecutor::on_window_drawn_into(m_window);
         }
     }
 

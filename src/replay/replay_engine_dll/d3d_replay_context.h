@@ -56,9 +56,6 @@ namespace Replay
                                                 std::string*                               out_error_ptr) const;
             bool           is_creation_expected() const;
 
-            /* The window of the replay that stands for the one of the dump; nullptr if there is none. */
-            HWND get_live_window(const HWND& in_dumped_window) const;
-
             /* A handle (a shader, a state block) which the method takes: the live one, or the value itself if the replay
              * has not got it (a vertex shader argument can hold an FVF code, too).
              */
@@ -77,6 +74,11 @@ namespace Replay
 
             /* The object that the output argument stands for, after the call has created it, is the device. */
             void set_device_from_argument(const size_t& in_n_argument);
+
+            /* The window of the replay that stands for the one of the dump, which the program draws into: it is shown if need be (see
+             * Win32CallExecutor::on_window_drawn_into() ). nullptr if there is none.
+             */
+            HWND take_drawing_window(const HWND& in_dumped_window) const;
 
         private:
             const D3DHandleBinding* get_handle_binding_ptr(const size_t& in_n_argument,

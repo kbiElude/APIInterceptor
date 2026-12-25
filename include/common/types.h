@@ -1143,6 +1143,15 @@ namespace APIInterceptor
         APIFUNCTION_D3D9_METHODS_FIRST = APIFUNCTION_D3D9_METHODS_BEGIN + 1,
         APIFUNCTION_D3D9_METHODS_LAST  = APIFUNCTION_D3D9_METHODS_END   - 1,
 
+        /* Window visibility (User32): appended after D3D9, so that the IDs of the dumps made before it stay valid. They are in the group of User32
+         * (see get_api_group()).
+         */
+        APIFUNCTION_USER32_SHOWWINDOW,
+        APIFUNCTION_USER32_SHOWWINDOWASYNC,
+
+        APIFUNCTION_USER32_VISIBILITY_FIRST = APIFUNCTION_USER32_SHOWWINDOW,
+        APIFUNCTION_USER32_VISIBILITY_LAST  = APIFUNCTION_USER32_SHOWWINDOWASYNC,
+
         /* Always last */
         APIFUNCTION_COUNT,
         APIFUNCTION_UNKNOWN = APIFUNCTION_COUNT

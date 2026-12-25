@@ -22,6 +22,7 @@ namespace Interception
             typedef BOOL (WINAPI *PFNMOVEWINDOWPROC)        (HWND, int, int, int, int, BOOL);
             typedef int  (WINAPI *PFNRELEASEDCPROC)         (HWND, HDC);
             typedef BOOL (WINAPI *PFNSETWINDOWPOSPROC)      (HWND, HWND, int, int, int, int, UINT);
+            typedef BOOL (WINAPI *PFNSHOWWINDOWPROC)        (HWND, int); /* and ShowWindowAsync() */
 
             extern void* g_cached_adjust_window_rect_ex_func_ptr;
             extern void* g_cached_create_dc_a_func_ptr;
@@ -32,6 +33,8 @@ namespace Interception
             extern void* g_cached_move_window_func_ptr;
             extern void* g_cached_release_dc_func_ptr;
             extern void* g_cached_set_window_pos_func_ptr;
+            extern void* g_cached_show_window_async_func_ptr;
+            extern void* g_cached_show_window_func_ptr;
         }
     }
 }

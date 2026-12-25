@@ -39,10 +39,12 @@ TEST(D3D9Methods, EveryMethodIsFoundByItsFunctionAndByItsSlot)
     }
 }
 
-TEST(D3D9Methods, FunctionsComeLast)
+TEST(D3D9Methods, OnlyTheFunctionsAddedLaterComeAfterThem)
 {
-    /* The dumps store the numbers of the functions: those of a new API go after all others. */
+    /* The dumps store the numbers of the functions: new ones go after all others. */
     EXPECT_EQ(static_cast<uint32_t>(APIInterceptor::APIFUNCTION_D3D9_LAST) + 1,
+              static_cast<uint32_t>(APIInterceptor::APIFUNCTION_USER32_VISIBILITY_FIRST) );
+    EXPECT_EQ(static_cast<uint32_t>(APIInterceptor::APIFUNCTION_USER32_VISIBILITY_LAST) + 1,
               static_cast<uint32_t>(APIInterceptor::APIFUNCTION_COUNT) );
 }
 

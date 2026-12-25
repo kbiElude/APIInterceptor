@@ -18,7 +18,7 @@ void Replay::ReplayEngineDLL::D3D8ReplayTraits::fix_structure(Interception::Hook
     inout_value_ptr->BackBufferWidth                 = 0;
     inout_value_ptr->FullScreen_PresentationInterval = Interception::Hooks::D3D8::D3DPRESENT_INTERVAL_DEFAULT;
     inout_value_ptr->FullScreen_RefreshRateInHz      = 0;
-    inout_value_ptr->hDeviceWindow                   = in_context_ptr->get_live_window(inout_value_ptr->hDeviceWindow);
+    inout_value_ptr->hDeviceWindow                   = in_context_ptr->take_drawing_window(inout_value_ptr->hDeviceWindow);
     inout_value_ptr->SwapEffect                      = Interception::Hooks::D3D8::D3DSWAPEFFECT_DISCARD;
     inout_value_ptr->Windowed                        = TRUE;
 }

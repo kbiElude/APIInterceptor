@@ -13,7 +13,7 @@ void Replay::ReplayEngineDLL::D3D9ReplayTraits::fix_structure(Interception::Hook
      * depends on them. The replay has a pace of its own, so it does not wait for the screen.
      */
     inout_value_ptr->FullScreen_RefreshRateInHz = 0;
-    inout_value_ptr->hDeviceWindow              = in_context_ptr->get_live_window(inout_value_ptr->hDeviceWindow);
+    inout_value_ptr->hDeviceWindow              = in_context_ptr->take_drawing_window(inout_value_ptr->hDeviceWindow);
     inout_value_ptr->PresentationInterval       = Interception::Hooks::D3D9::D3DPRESENT_INTERVAL_IMMEDIATE;
     inout_value_ptr->Windowed                   = TRUE;
 }

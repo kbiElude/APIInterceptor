@@ -56,6 +56,11 @@ namespace Replay
             void set_windows_visible(const bool& in_are_visible) override;
             void shutdown           ()                           override;
 
+            /* Tells the executor which made the window that the program draws into it: the window is shown, unless a call of the dump has said whether it is. A
+             * dump made before ShowWindow() was recorded says nothing else about it. A window that no executor made is left alone.
+             */
+            static void on_window_drawn_into(const HWND& in_live_window);
+
         private:
             /* What makes a window of the app the one to use again after a reset. */
             struct WindowSignature
@@ -148,6 +153,9 @@ namespace Replay
             bool  on_share_lists               (const Capture::APIDumpLoader::DumpedAPICall& in_call,
                                                 const IChunkSource&                          in_chunk_source,
                                                 std::string*                                 out_error_ptr);
+            bool  on_show_window               (const Capture::APIDumpLoader::DumpedAPICall& in_call,
+                                                const IChunkSource&                          in_chunk_source,
+                                                std::string*                                 out_error_ptr);
             bool  on_swap_buffers              (const Capture::APIDumpLoader::DumpedAPICall& in_call,
                                                 const IChunkSource&                          in_chunk_source,
                                                 std::string*                                 out_error_ptr);
@@ -171,6 +179,8 @@ namespace Replay
             void  resize_window                (const HWND&                                  in_live_window,
                                                 const int&                                   in_client_width,
                                                 const int&                                   in_client_height);
+            /* Puts a hidden window in place and shows it. Does nothing in a replay that hides its windows. */
+            void  show_window                  (const HWND&                                  in_live_window);
             bool  take_parked_window           (const WindowSignature&                       in_signature,
                                                 HWND*                                        out_window_ptr);
 
@@ -200,6 +210,7 @@ namespace Replay
             WindowClosedFunc                                      m_window_closed_func;
             WindowPlacedFunc                                      m_window_placed_func;
             std::map<HWND, WindowSignature>                       m_window_signature_map;
+            std::set<HWND>                                        m_window_with_recorded_visibility_set; /* the windows that a call of the dump has shown or hidden */
         };
     }
 }

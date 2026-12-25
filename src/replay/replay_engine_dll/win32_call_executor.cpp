@@ -50,6 +50,8 @@ Replay::ReplayEngineDLL::Win32CallExecutor::Win32CallExecutor(ObjectRemapper*   
         {APIInterceptor::APIFUNCTION_USER32_MOVEWINDOW,                        &Win32CallExecutor::on_move_window},
         {APIInterceptor::APIFUNCTION_USER32_RELEASEDC,                         &Win32CallExecutor::on_release_dc},
         {APIInterceptor::APIFUNCTION_USER32_SETWINDOWPOS,                      &Win32CallExecutor::on_set_window_pos},
+        {APIInterceptor::APIFUNCTION_USER32_SHOWWINDOW,                        &Win32CallExecutor::on_show_window},
+        {APIInterceptor::APIFUNCTION_USER32_SHOWWINDOWASYNC,                   &Win32CallExecutor::on_show_window},
         {APIInterceptor::APIFUNCTION_WGL_WGLCOPYCONTEXT,                       &Win32CallExecutor::on_copy_context},
         {APIInterceptor::APIFUNCTION_WGL_WGLCREATECONTEXT,                     &Win32CallExecutor::on_create_context},
         {APIInterceptor::APIFUNCTION_WGL_WGLCREATECONTEXTATTRIBSARB,           &Win32CallExecutor::on_create_context_attribs_arb},
@@ -218,13 +220,13 @@ bool Replay::ReplayEngineDLL::Win32CallExecutor::create_window_ex(const Capture:
                             reinterpret_cast<uint64_t>(live_window) );
     }
 
-    /* The app shows its windows with ShowWindow(), which is not part of the dump: the windows of the app have a title
-     * bar, or are visible from the start; the others belong to the system's libraries.
+    /* Other windows are shown by a call of the dump (see on_show_window() ), or once the program draws into them (see on_window_drawn_into() ). The hidden
+     * windows of the system's libraries stay hidden.
      */
-    if (m_are_windows_visible                                  &&
-        is_reused                                     == false &&
-        (signature.style & WS_CHILD)                  == 0     &&
-        (signature.style & (WS_CAPTION | WS_VISIBLE)) != 0)
+    if (m_are_windows_visible                   &&
+        is_reused                      == false &&
+        (signature.style & WS_CHILD)   == 0     &&
+        (signature.style & WS_VISIBLE) != 0)
     {
         place_window(live_window);
 
@@ -1198,6 +1200,102 @@ end:
     return result;
 }
 
+bool Replay::ReplayEngineDLL::Win32CallExecutor::on_show_window(const Capture::APIDumpLoader::DumpedAPICall& in_call,
+                                                                const IChunkSource&                          in_chunk_source,
+                                                                std::string*                                 out_error_ptr)
+{
+    constexpr size_t N_ARGUMENTS                  = 2;
+    constexpr size_t N_ARGUMENT_COMMAND           = 1;
+    constexpr size_t N_ARGUMENT_WINDOW            = 0;
+    constexpr size_t N_OUT_ARGUMENT_CLIENT_HEIGHT = 3;
+    constexpr size_t N_OUT_ARGUMENT_CLIENT_WIDTH  = 2;
+    constexpr size_t N_OUT_ARGUMENTS              = 4;
+
+    int      client_height = 0;
+    int      client_width  = 0;
+    uint64_t dumped_window = 0;
+    HWND     live_window   = nullptr;
+    bool     result        = false;
+
+    (void) in_chunk_source;
+
+    if (in_call.arg_in_vec.size() < N_ARGUMENTS)
+    {
+        *out_error_ptr = "ShowWindow: too few arguments.";
+
+        goto end;
+    }
+
+    dumped_window = in_call.arg_in_vec.at(N_ARGUMENT_WINDOW).get_ptr_as_u64();
+
+    /* A window which the replay does not have (e.g. one of the system's libraries) is not the app's. */
+    if (get_live_handle(ObjectKind::HWND,
+                        in_call.arg_in_vec.at   (N_ARGUMENT_WINDOW),
+                        reinterpret_cast<void**>(&live_window),
+                        out_error_ptr)                               == false)
+    {
+        out_error_ptr->clear();
+
+        report_foreign_window_call("ShowWindow",
+                                   dumped_window);
+
+        result = true;
+
+        goto end;
+    }
+
+    if (in_call.arg_out_vec.size() >= N_OUT_ARGUMENTS)
+    {
+        client_height = in_call.arg_out_vec.at(N_OUT_ARGUMENT_CLIENT_HEIGHT).get_i32();
+        client_width  = in_call.arg_out_vec.at(N_OUT_ARGUMENT_CLIENT_WIDTH).get_i32();
+    }
+
+    switch (in_call.arg_in_vec.at(N_ARGUMENT_COMMAND).get_i32() )
+    {
+        case SW_HIDE:
+        {
+            m_window_with_recorded_visibility_set.insert(live_window);
+
+            ::ShowWindow(live_window,
+                         SW_HIDE);
+
+            break;
+        }
+
+        case SW_FORCEMINIMIZE:
+        case SW_MINIMIZE:
+        case SW_SHOWMINIMIZED:
+        case SW_SHOWMINNOACTIVE:
+        {
+            /* Whether the window of the replay is minimized is up to the user. */
+            break;
+        }
+
+        default:
+        {
+            m_window_with_recorded_visibility_set.insert(live_window);
+
+            /* A window that the program maximized is as big as that made it, but is not maximized: its place is the replay's. */
+            if (client_height > 0 &&
+                client_width  > 0)
+            {
+                resize_window(live_window,
+                              client_width,
+                              client_height);
+            }
+
+            show_window(live_window);
+
+            break;
+        }
+    }
+
+    result = true;
+
+end:
+    return result;
+}
+
 bool Replay::ReplayEngineDLL::Win32CallExecutor::on_swap_buffers(const Capture::APIDumpLoader::DumpedAPICall& in_call,
                                                                  const IChunkSource&                          in_chunk_source,
                                                                  std::string*                                 out_error_ptr)
@@ -1213,6 +1311,13 @@ bool Replay::ReplayEngineDLL::Win32CallExecutor::on_swap_buffers(const Capture::
                         out_error_ptr) == false)
     {
         goto end;
+    }
+
+    /* A window is shown at its first swap, not when a context is made current in it: programs do that in a hidden window to look up extensions. */
+    {
+        const HWND live_window = ::WindowFromDC(live_hdc);
+
+        on_window_drawn_into(live_window);
     }
 
     ::SwapBuffers(live_hdc);
@@ -1273,6 +1378,20 @@ bool Replay::ReplayEngineDLL::Win32CallExecutor::on_swap_layer_buffers(const Cap
 
 end:
     return result;
+}
+
+void Replay::ReplayEngineDLL::Win32CallExecutor::on_window_drawn_into(const HWND& in_live_window)
+{
+    const auto executor_ptr = static_cast<Win32CallExecutor*>(::GetPropW(in_live_window,
+                                                                         EXECUTOR_PROPERTY_NAME) );
+
+    if (executor_ptr != nullptr)
+    {
+        if (executor_ptr->m_window_with_recorded_visibility_set.count(in_live_window) == 0)
+        {
+            executor_ptr->show_window(in_live_window);
+        }
+    }
 }
 
 void Replay::ReplayEngineDLL::Win32CallExecutor::place_window(const HWND& in_window)
@@ -1414,11 +1533,13 @@ void Replay::ReplayEngineDLL::Win32CallExecutor::reset()
     /* Where the window of the app is now is where a window made anew goes. */
     for (const auto& window : m_window_signature_map)
     {
-        const bool is_iconic    = (::IsIconic(window.first)  != FALSE);
-        const bool is_top_level = (::GetParent(window.first) == nullptr);
+        const bool is_iconic    = (::IsIconic(window.first)        != FALSE);
+        const bool is_top_level = (::GetParent(window.first)       == nullptr);
+        const bool is_visible   = (::IsWindowVisible(window.first) != FALSE);
         RECT       outer_rect   = {};
 
         if (is_top_level                                &&
+            is_visible                                  &&
             is_iconic                          == false &&
             (window.second.style & WS_CAPTION) != 0)
         {
@@ -1450,9 +1571,10 @@ void Replay::ReplayEngineDLL::Win32CallExecutor::reset()
         }
     }
 
-    m_context_set.clear               ();
-    m_deleted_dumped_context_set.clear();
-    m_window_signature_map.clear      ();
+    m_context_set.clear                        ();
+    m_deleted_dumped_context_set.clear         ();
+    m_window_signature_map.clear               ();
+    m_window_with_recorded_visibility_set.clear();
 }
 
 void Replay::ReplayEngineDLL::Win32CallExecutor::report_foreign_window_call(const char*     in_call_name_ptr,
@@ -1517,6 +1639,25 @@ void Replay::ReplayEngineDLL::Win32CallExecutor::resize_window(const HWND& in_li
 void Replay::ReplayEngineDLL::Win32CallExecutor::set_windows_visible(const bool& in_are_visible)
 {
     m_are_windows_visible = in_are_visible;
+}
+
+void Replay::ReplayEngineDLL::Win32CallExecutor::show_window(const HWND& in_live_window)
+{
+    const DWORD style = static_cast<DWORD>(::GetWindowLongW(in_live_window,
+                                                            GWL_STYLE) );
+
+    /* The style tells whether the window itself is shown; IsWindowVisible() asks the windows it is in, too. */
+    if (m_are_windows_visible     &&
+        (style & WS_VISIBLE) == 0)
+    {
+        if ((style & WS_CHILD) == 0)
+        {
+            place_window(in_live_window);
+        }
+
+        ::ShowWindow(in_live_window,
+                     SW_SHOWNORMAL);
+    }
 }
 
 void Replay::ReplayEngineDLL::Win32CallExecutor::shutdown()

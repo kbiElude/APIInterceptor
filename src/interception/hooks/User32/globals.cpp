@@ -14,3 +14,5 @@ void* Interception::Hooks::User32::g_cached_get_dc_func_ptr                = Get
 void* Interception::Hooks::User32::g_cached_move_window_func_ptr           = MoveWindow;
 void* Interception::Hooks::User32::g_cached_release_dc_func_ptr            = ReleaseDC;
 void* Interception::Hooks::User32::g_cached_set_window_pos_func_ptr        = SetWindowPos;
+void* Interception::Hooks::User32::g_cached_show_window_async_func_ptr     = ShowWindowAsync;
+void* Interception::Hooks::User32::g_cached_show_window_func_ptr           = ShowWindow;
